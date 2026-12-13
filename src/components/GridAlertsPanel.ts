@@ -65,7 +65,7 @@ export class GridAlertsPanel extends Panel {
       // and a localized infoTooltip would have to ride it (tests/i18n-english-shell).
       // Same precedent as TorontoSafetyPanel; the coverage catalog carries the
       // written description in scripts/data/coverage-panel-descriptions.json.
-      infoTooltip: 'ISO/RTO operating conditions, EIA-930 demand, grid-relevant NWS hazard alerts mapped to operator footprints and NOAA SWPC geomagnetic state, scored into a per-region impact with named drivers. Scores are WorldMonitor heuristics, not operator declarations.',
+      infoTooltip: 'ISO/RTO operating conditions, EIA-930 demand, grid-relevant NWS hazard alerts mapped to operator footprints and NOAA SWPC geomagnetic state, scored into a per-region impact with named drivers. Scores are NucMonitor heuristics, not operator declarations.',
     });
     if (typeof window !== 'undefined') window.addEventListener(GRID_FOCUS_REGION_EVENT, this.focusHandler);
     // The regions board and hazard matrix are tabular. Below ~520px (mobile,

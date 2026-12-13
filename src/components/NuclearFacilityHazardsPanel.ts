@@ -190,7 +190,7 @@ export class NuclearFacilityHazardsPanel extends Panel {
       </div>
       <div class="nfh-kinds">${kindTotals || '<span class="nfh-kind nfh-kind-none">No active signals</span>'}</div>
       <div class="nfh-filters">${chips}</div>
-      ${renderSiteFilterToolbar(this.filters, { watchCount: watchlist.size })}
+      ${renderSiteFilterToolbar(this.filters, { watchCount: watchlist.size, showMorningBrief: true })}
       ${body}
       <div class="nfh-footer">Feeds: USGS · NWS · NASA FIRMS · EPA RadNet / Safecast · NHC / EONET · internet outage monitors${this.snapshot.computedAt ? ` · updated ${escapeHtml(this.snapshot.computedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))}` : ''}. Proximity only — confirm with <a href="${US_NUCLEAR_REGISTRY_SOURCES.nrcEventReports}" target="_blank" rel="noopener">NRC Event Notification Reports</a>.</div>
     `;

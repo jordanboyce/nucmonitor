@@ -37,8 +37,18 @@ import {
   type SiteRiskZone,
 } from '@/services/nuclear-site-risk';
 import { buildSiteBriefDocument } from '@/services/nuclear-site-brief';
+import { buildFleetMorningBriefDocument } from '@/services/nuclear-fleet-brief';
 import { getLatestNrcReactorStatus } from '@/services/nrc-reactor-status';
+import { getLatestNrcEventReports, type NrcEventWithFacility } from '@/services/nrc-event-reports';
+import {
+  getFederalRegisterDocsForFacility,
+  getLatestNrcFederalRegister,
+  type NrcFederalRegisterDocWithFacility,
+} from '@/services/nrc-federal-register';
+import { nuclearSiteRiskStore } from '@/services/nuclear-site-risk-store';
 import { getNuclearWatchlist, toggleNuclearWatchlist } from '@/services/nuclear-watchlist';
+import { NRC_EMERGENCY_CLASS_LABELS } from '../../shared/nrc-event-reports';
+import { FEDERAL_REGISTER_TYPE_LABELS } from '../../shared/nrc-federal-register';
 import { printReportDocument } from '@/utils/export-report';
 import { showToast } from '@/utils/toast';
 
@@ -116,7 +126,7 @@ function option(value: string, label: string, selected: boolean): string {
 }
 
 /** Toolbar of selects + toggles; `data-filter` names the field each control drives. */
-export function renderSiteFilterToolbar(filters: SiteFilters, opts: { showCategory?: boolean; watchCount: number }): string {
+export function renderSiteFilterToolbar(filters: SiteFilters, opts: { showCategory?: boolean; showMorningBrief?: boolean; watchCount: number }): string {
   const category = opts.showCategory === false ? '' : `<select class="nsu-filter" data-filter="category" aria-label="Category">
       ${option('all', 'All categories', filters.category === 'all')}
       ${CATEGORIES.map((c) => option(c, US_NUCLEAR_CATEGORY_LABELS[c], filters.category === c)).join('')}
@@ -138,6 +148,7 @@ export function renderSiteFilterToolbar(filters: SiteFilters, opts: { showCatego
       ${option('state', 'Sort: state', filters.sort === 'state')}
     </select>
     <button type="button" class="nsu-toggle${filters.watchlistOnly ? ' active' : ''}" data-filter-toggle="watchlistOnly" aria-pressed="${filters.watchlistOnly}">★ My sites <span class="nsu-count">${opts.watchCount}</span></button>
+    ${opts.showMorningBrief ? '<button type="button" class="nsu-action nsu-brief-btn" data-action="fleet-brief" title="Print or save a one-page US Nuclear Fleet Morning Brief PDF">📋 Morning brief</button>' : ''}
     <button type="button" class="nsu-action nsu-export" data-action="export-csv" title="Download the filtered facility table with hazard status as CSV">⬇ CSV</button>
   </div>`;
 }
@@ -175,6 +186,16 @@ export function renderWatchStar(id: string, watched: boolean): string {
 
 export function getFacilityPower(id: string): SiteReactorPower[] {
   return groupReactorPowerByFacility(getLatestNrcReactorStatus()).get(id) ?? [];
+}
+
+export function getFacilityEvents(id: string): NrcEventWithFacility[] {
+  const latest = getLatestNrcEventReports();
+  if (!latest) return [];
+  return latest.events.filter((e) => !e.retracted && e.facilityMatch?.id === id);
+}
+
+export function getFacilityFederalRegister(id: string): NrcFederalRegisterDocWithFacility[] {
+  return getFederalRegisterDocsForFacility(id);
 }
 
 function powerClass(power: number): string {
@@ -216,6 +237,31 @@ export function renderFacilityDetail(f: UsNuclearFacility, summary: SiteRiskSumm
       </li>`).join('')}</ul>`
     : '<p class="nsu-quiet">No public hazard signals near this site right now.</p>';
 
+  const recentEvents = getFacilityEvents(f.id);
+  const eventsBlock = recentEvents.length
+    ? `<div class="nsu-related">
+        <div class="nfd-detail-label">Recent NRC Event Notifications (${recentEvents.length})</div>
+        <ul class="nsu-related-list">${recentEvents.slice(0, 4).map((e) => `<li>
+          <span class="ner-badge ner-badge-${e.emergencyClass}">${escapeHtml(NRC_EMERGENCY_CLASS_LABELS[e.emergencyClass])}</span>
+          <a href="${escapeHtml(e.sourceUrl)}" target="_blank" rel="noopener">#${escapeHtml(e.eventNumber)}</a>
+          <span>${escapeHtml(e.title)}</span>
+          <span class="nsu-quiet">(${escapeHtml(e.notificationDate ?? e.reportDate ?? '')})</span>
+        </li>`).join('')}</ul>
+      </div>`
+    : '';
+
+  const recentFr = getFacilityFederalRegister(f.id);
+  const frBlock = recentFr.length
+    ? `<div class="nsu-related">
+        <div class="nfd-detail-label">Recent Federal Register Filings (${recentFr.length})</div>
+        <ul class="nsu-related-list">${recentFr.slice(0, 3).map((d) => `<li>
+          <span class="nrp-type-badge ${d.type === 'RULE' ? 'nrp-type-rule' : d.type === 'PRORULE' ? 'nrp-type-prorule' : 'nrp-type-notice'}">${escapeHtml(FEDERAL_REGISTER_TYPE_LABELS[d.type])}</span>
+          <a href="${escapeHtml(d.htmlUrl)}" target="_blank" rel="noopener">${escapeHtml(d.title)}</a>
+          <span class="nsu-quiet">(${escapeHtml(d.publicationDate)})</span>
+        </li>`).join('')}</ul>
+      </div>`
+    : '';
+
   const status = summary?.status ?? 'normal';
   return `<div class="nsu-detail">
     <div class="nsu-detail-head">
@@ -240,6 +286,8 @@ export function renderFacilityDetail(f: UsNuclearFacility, summary: SiteRiskSumm
       <span>nearest ${escapeHtml(formatMiles(summary?.nearestMi ?? null))}</span>
     </div>
     ${hazards}
+    ${eventsBlock}
+    ${frBlock}
     <div class="nsu-research">
       <span class="nfd-detail-label">Research</span>
       ${nrcFacilityResearchLinks(f).map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.label)}</a>`).join(' · ')}
@@ -282,10 +330,28 @@ export function exportSitesCsv(summaries: SiteRiskSummary[]): void {
 }
 
 export function printSiteBrief(summary: SiteRiskSummary): void {
-  const html = buildSiteBriefDocument(summary, { power: getFacilityPower(summary.facility.id) });
+  const html = buildSiteBriefDocument(summary, {
+    power: getFacilityPower(summary.facility.id),
+    events: getFacilityEvents(summary.facility.id),
+    federalRegister: getFacilityFederalRegister(summary.facility.id),
+  });
   printReportDocument(html).catch((err) => {
     console.error('[nuclear-site-brief] print failed', err);
     showToast('Could not open the print dialog for this site brief.');
+  });
+}
+
+export function printFleetMorningBrief(): void {
+  const html = buildFleetMorningBriefDocument({
+    reactorStatus: getLatestNrcReactorStatus(),
+    eventReports: getLatestNrcEventReports(),
+    federalRegister: getLatestNrcFederalRegister(),
+    siteSummaries: nuclearSiteRiskStore.getSnapshot().summaries,
+    watchlist: getNuclearWatchlist(),
+  });
+  printReportDocument(html).catch((err) => {
+    console.error('[nuclear-fleet-brief] print failed', err);
+    showToast('Could not open the print dialog for the fleet morning brief.');
   });
 }
 
@@ -319,6 +385,9 @@ export function handleSiteAction(target: HTMLElement, ctx: SiteActionContext): b
     }
     case 'export-csv':
       exportSitesCsv(ctx.getExportRows());
+      return true;
+    case 'fleet-brief':
+      printFleetMorningBrief();
       return true;
     default:
       return false;

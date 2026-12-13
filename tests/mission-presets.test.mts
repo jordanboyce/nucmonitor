@@ -674,10 +674,10 @@ afterEach(() => {
 });
 
 describe('mission preset definitions', () => {
-  it('defines the NucMonitor mission preset with a stable id', () => {
+  it('defines the NucMonitor mission presets with stable ids', () => {
     assert.deepEqual(
       MISSION_PRESETS.map((preset) => preset.id),
-      ['nuclear-hub'],
+      ['nuclear-hub', 'nrc-operations', 'nrc-licensing', 'nrc-inspector'],
     );
   });
 
@@ -717,9 +717,9 @@ describe('mission preset definitions', () => {
 });
 
 describe('applyMissionPresetToState', () => {
-  it('lists Nuclear Facilities on nuclear and rejects it on any other variant id', () => {
+  it('lists Nuclear presets on nuclear and rejects them on any other variant id', () => {
     const nuclearIds = getMissionPresetsForVariant('nuclear').map((preset) => preset.id);
-    assert.deepEqual(nuclearIds, ['nuclear-hub']);
+    assert.deepEqual(nuclearIds, ['nuclear-hub', 'nrc-operations', 'nrc-licensing', 'nrc-inspector']);
     // A persisted or URL-borne variant id from the upstream app must not
     // surface the nuclear workspace.
     assert.deepEqual(getMissionPresetsForVariant('full').map((preset) => preset.id), []);
@@ -749,6 +749,7 @@ describe('applyMissionPresetToState', () => {
       'nuclear-events',
       'nuclear-hazards',
       'nuclear-facilities',
+      'nuclear-regulatory-portal',
       'nuclear-buildout',
       'radiation-watch',
       'satellite-fires',
@@ -1221,7 +1222,7 @@ function createMissionHarness(options: {
 }
 
 describe('mission preset shell integration', () => {
-  it('skips the header control and the first-run prompt on a single-preset dashboard', () => {
+  it('renders the header workspace selector when multiple NRC presets are available', () => {
     const { manager } = createMissionHarness();
     const mobileItem = document.createElement('button');
     mobileItem.id = 'mobileMenuMission';
@@ -1229,19 +1230,17 @@ describe('mission preset shell integration', () => {
 
     manager.setupMissionPresets();
 
-    const tasks = (globalThis as { __missionAfterPaintTasks?: Array<() => void> }).__missionAfterPaintTasks ?? [];
-    assert.equal(tasks.length, 0, 'a single preset has nothing to choose, so no idle auto-open is scheduled');
-    assert.equal(document.getElementById('missionPresetBtn'), null);
-    assert.equal(document.getElementById('mobileMenuMission'), null, 'the mobile menu entry is removed');
+    assert.notEqual(document.getElementById('missionPresetBtn'), null, 'multi-preset dashboard renders the header selector');
+    assert.notEqual(document.getElementById('mobileMenuMission'), null, 'the mobile menu entry is retained when multiple presets exist');
   });
 
-  it('keeps the header control hidden after a preset apply or reset', async () => {
+  it('keeps the header control rendered after a preset apply or reset', async () => {
     const { manager } = createMissionHarness();
     manager.setupMissionPresets();
-    manager.applyMissionPreset('nuclear-hub');
-    assert.equal(document.getElementById('missionPresetBtn'), null, 'apply must not re-render the single-preset control');
+    manager.applyMissionPreset('nrc-operations');
+    assert.notEqual(document.getElementById('missionPresetBtn'), null, 'apply keeps the multi-preset control visible');
     manager.resetMissionPreset();
-    assert.equal(document.getElementById('missionPresetBtn'), null, 'reset must not re-render the single-preset control');
+    assert.notEqual(document.getElementById('missionPresetBtn'), null, 'reset keeps the multi-preset control visible');
     await waitForMissionTimers();
   });
 
@@ -1254,8 +1253,8 @@ describe('mission preset shell integration', () => {
       opened.push({ id: (anchor as { id?: string } | null)?.id, mobile });
     };
     desktop.manager.openMissionPresetPickerForWebMcp();
-    assert.deepEqual(opened, [{ id: undefined, mobile: false }],
-      'with no header control the desktop picker opens unanchored');
+    assert.deepEqual(opened, [{ id: 'missionPresetBtn', mobile: false }],
+      'with multiple presets the desktop picker anchors to the header control');
 
     opened.length = 0;
     const mobileHarness = createMissionHarness({ mobile: true });

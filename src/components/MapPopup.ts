@@ -12,6 +12,15 @@ import { getNaturalEventIcon } from '@/services/eonet';
 import { getCableHealthRecord } from '@/services/cable-health';
 import { overlayHistory, type OverlayCloseOrigin, type OverlayOpenHandle } from '@/utils/overlay-history';
 import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
+import { nuclearSiteRiskStore } from '@/services/nuclear-site-risk-store';
+import { groupReactorPowerByFacility, INGESTION_EPZ_MILES, PLUME_EPZ_MILES, SITE_RISK_STATUS_LABELS } from '@/services/nuclear-site-risk';
+import { getLatestNrcReactorStatus } from '@/services/nrc-reactor-status';
+import { getLatestNrcEventReports } from '@/services/nrc-event-reports';
+import { getFederalRegisterDocsForFacility } from '@/services/nrc-federal-register';
+import { getNuclearWatchlist, toggleNuclearWatchlist } from '@/services/nuclear-watchlist';
+import { buildSiteBriefDocument } from '@/services/nuclear-site-brief';
+import { printReportDocument } from '@/utils/export-report';
+import { showToast } from '@/utils/toast';
 
 /** A news marker's popup: its title and, when known, the cluster's corroboration (#9213). */
 type NewsPopupData = Pick<NewsLocationMarker, 'title' | 'corroboration'>;
@@ -116,6 +125,32 @@ export class MapPopup {
         const expanded = hidden.style.display !== 'none';
         hidden.style.display = expanded ? 'none' : '';
         toggle.textContent = expanded ? (toggle.dataset.more ?? '') : (toggle.dataset.less ?? '');
+        return;
+      }
+      const watchBtn = target.closest<HTMLButtonElement>('.popup-nuc-watch');
+      if (watchBtn?.dataset.facility) {
+        const fid = watchBtn.dataset.facility;
+        toggleNuclearWatchlist(fid);
+        const nowWatched = getNuclearWatchlist().has(fid);
+        watchBtn.classList.toggle('active', nowWatched);
+        watchBtn.setAttribute('aria-pressed', String(nowWatched));
+        watchBtn.textContent = nowWatched ? '★ Watching site' : '☆ Watch site';
+        return;
+      }
+      const briefBtn = target.closest<HTMLButtonElement>('.popup-nuc-brief');
+      if (briefBtn?.dataset.facility) {
+        const fid = briefBtn.dataset.facility;
+        const summary = nuclearSiteRiskStore.getSnapshot().byId.get(fid);
+        if (summary) {
+          const power = groupReactorPowerByFacility(getLatestNrcReactorStatus()).get(fid) ?? [];
+          const events = (getLatestNrcEventReports()?.events ?? []).filter((ev) => !ev.retracted && ev.facilityMatch?.id === fid);
+          const federalRegister = getFederalRegisterDocsForFacility(fid);
+          const html = buildSiteBriefDocument(summary, { power, events, federalRegister });
+          printReportDocument(html).catch((err) => {
+            console.error('[MapPopup] print site brief failed', err);
+            showToast('Could not open the print dialog for this site brief.');
+          });
+        }
       }
     });
 
@@ -565,6 +600,13 @@ export class MapPopup {
     const region = getNrcRegion(facility.state);
     const units = (facility.units ?? []).filter((u) => u.status === 'operating' || u.status === 'restarting' || u.status === 'construction' || u.status === 'licensing');
     const netMwe = units.reduce((sum, u) => sum + (u.netMwe ?? 0), 0);
+    const snapshot = nuclearSiteRiskStore.getSnapshot();
+    const risk = snapshot.ready ? snapshot.byId.get(facility.id) : undefined;
+    const powerRows = groupReactorPowerByFacility(getLatestNrcReactorStatus()).get(facility.id) ?? [];
+    const recentEvents = (getLatestNrcEventReports()?.events ?? [])
+      .filter((e) => !e.retracted && e.facilityMatch?.id === facility.id);
+    const watched = getNuclearWatchlist().has(facility.id);
+
     const statusBadge: Record<string, string> = {
       operating: 'elevated',
       restarting: 'elevated',
@@ -577,21 +619,50 @@ export class MapPopup {
       dormant: 'low',
       standby: 'low',
     };
-    const unitRows = (facility.units ?? []).slice(0, 6).map((u) => `
+    const riskBadgeClass = risk?.status === 'warning' ? 'high' : risk?.status === 'watch' ? 'elevated' : 'low';
+    const powerPill = (pct: number) => {
+      const cls = pct >= 95 ? 'nrs-power-full' : pct >= 50 ? 'nrs-power-reduced' : pct > 0 ? 'nrs-power-low' : 'nrs-power-off';
+      return `<span class="nrs-power-pill ${cls}">${pct}%</span>`;
+    };
+    const hasPower = powerRows.length > 0;
+    const unitRows = (facility.units ?? []).slice(0, 6).map((u) => {
+      const p = powerRows.find((r) => r.registryUnit === u.name);
+      return `
             <tr>
               <td>${escapeHtml(u.name)}</td>
               <td>${escapeHtml(u.type)}</td>
               <td>${u.netMwe ?? (u.thermalMw !== undefined ? `${u.thermalMw} MWt` : '—')}</td>
               <td>${escapeHtml(u.status)}${u.licenseExpires ? ` · lic. ${u.licenseExpires}` : ''}${u.shutdownYear ? ` · ${u.shutdownYear}` : ''}</td>
-            </tr>`).join('');
+              ${hasPower ? `<td>${p ? powerPill(p.power) : '—'}</td>` : ''}
+            </tr>`;
+    }).join('');
+
+    const epzBanner = risk
+      ? `<div class="popup-nuc-epz popup-nuc-epz-${risk.status}">
+          <span class="nsu-status nsu-status-${risk.status}">${escapeHtml(SITE_RISK_STATUS_LABELS[risk.status])}</span>
+          <span>${risk.plume.total} within ${PLUME_EPZ_MILES} mi · ${risk.plume.total + risk.ingestion.total} within ${INGESTION_EPZ_MILES} mi</span>
+          ${risk.signals[0] ? `<div class="popup-nuc-lead">${escapeHtml(risk.signals[0].summary)}</div>` : ''}
+        </div>`
+      : '';
+
+    const eventsSection = recentEvents.length
+      ? `<div class="popup-section popup-nuc-events">
+          <div class="stat-label">Recent NRC Event Notifications (${recentEvents.length})</div>
+          ${recentEvents.slice(0, 2).map((e) => `<div class="popup-nuc-event-row">
+            <a href="${escapeHtml(e.sourceUrl)}" target="_blank" rel="noopener">#${escapeHtml(e.eventNumber)}</a>
+            <span>${escapeHtml(e.title)}</span>
+          </div>`).join('')}
+        </div>`
+      : '';
 
     return `
       <div class="popup-header nuclear">
         <span class="popup-title">${escapeHtml(facility.name.toUpperCase())}</span>
-        <span class="popup-badge ${statusBadge[facility.status] || 'low'}">${escapeHtml(US_NUCLEAR_STATUS_LABELS[facility.status].toUpperCase())}</span>
+        <span class="popup-badge ${risk && risk.status !== 'normal' ? riskBadgeClass : (statusBadge[facility.status] || 'low')}">${escapeHtml(risk && risk.status !== 'normal' ? SITE_RISK_STATUS_LABELS[risk.status].toUpperCase() : US_NUCLEAR_STATUS_LABELS[facility.status].toUpperCase())}</span>
         <button class="popup-close" aria-label="Close">×</button>
       </div>
       <div class="popup-body">
+        ${epzBanner}
         <div class="popup-stats">
           <div class="popup-stat">
             <span class="stat-label">${t('popups.type')}</span>
@@ -615,7 +686,12 @@ export class MapPopup {
           </div>
         </div>
         ${facility.notes ? `<p class="popup-description">${escapeHtml(facility.notes)}</p>` : ''}
-        ${unitRows ? `<div class="popup-section"><table class="popup-table us-nuclear-units"><thead><tr><th>Unit</th><th>Type</th><th>MWe</th><th>Status</th></tr></thead><tbody>${unitRows}</tbody></table></div>` : ''}
+        ${unitRows ? `<div class="popup-section"><table class="popup-table us-nuclear-units"><thead><tr><th>Unit</th><th>Type</th><th>MWe</th><th>Status</th>${hasPower ? '<th>Power</th>' : ''}</tr></thead><tbody>${unitRows}</tbody></table></div>` : ''}
+        ${eventsSection}
+        <div class="popup-section popup-nuc-actions">
+          <button type="button" class="nrs-locate popup-nuc-watch${watched ? ' active' : ''}" data-facility="${escapeHtml(facility.id)}" aria-pressed="${watched}">${watched ? '★ Watching site' : '☆ Watch site'}</button>
+          <button type="button" class="nrs-locate popup-nuc-brief" data-facility="${escapeHtml(facility.id)}">Print site brief</button>
+        </div>
         <div class="popup-section popup-links">
           ${facility.url ? `<a href="${escapeHtml(facility.url)}" target="_blank" rel="noopener">Reference page</a>` : ''}
           ${nrcFacilityResearchLinks(facility).slice(0, 3).map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener">${escapeHtml(l.label)}</a>`).join('')}

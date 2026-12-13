@@ -176,6 +176,7 @@ export const DEFERRED_PANEL_NATURAL_FOOTPRINTS: Readonly<Record<string, Deferred
   'nuclear-events': { rowSpan: 2 },
   'nuclear-hazards': { rowSpan: 2 },
   'nuclear-facilities': { rowSpan: 2 },
+  'nuclear-regulatory-portal': { rowSpan: 2, className: 'panel-wide' },
   'nuclear-buildout': { rowSpan: 2 },
   'grid-alerts': { rowSpan: 2, className: 'panel-wide' },
 };
@@ -2014,14 +2015,20 @@ export class PanelLayoutManager implements AppModule {
     this.lazyPanel('nuclear-reactor-status', () =>
       this.importPanel('nuclear-reactor-status', () => import('@/components/NuclearReactorStatusPanel'), 'NuclearReactorStatusPanel', (NuclearReactorStatusPanel) => {
         const p = new NuclearReactorStatusPanel();
-        p.setLocationClickHandler((lat: number, lon: number) => { this.ctx.map?.setCenter(lat, lon, 6); });
+        p.setLocationClickHandler((lat: number, lon: number, facilityId?: string) => {
+          this.ctx.map?.setCenter(lat, lon, facilityId ? 7 : 6);
+          if (facilityId) this.ctx.map?.setSelectedUsNuclearFacility(facilityId);
+        });
         return p;
       }),
     );
     this.lazyPanel('nuclear-events', () =>
       this.importPanel('nuclear-events', () => import('@/components/NuclearEventReportsPanel'), 'NuclearEventReportsPanel', (NuclearEventReportsPanel) => {
         const p = new NuclearEventReportsPanel();
-        p.setLocationClickHandler((lat: number, lon: number) => { this.ctx.map?.setCenter(lat, lon, 6); });
+        p.setLocationClickHandler((lat: number, lon: number, facilityId?: string) => {
+          this.ctx.map?.setCenter(lat, lon, facilityId ? 7 : 6);
+          if (facilityId) this.ctx.map?.setSelectedUsNuclearFacility(facilityId);
+        });
         return p;
       }),
     );
@@ -2054,6 +2061,16 @@ export class PanelLayoutManager implements AppModule {
     this.lazyPanel('nuclear-buildout', () =>
       this.importPanel('nuclear-buildout', () => import('@/components/AdvancedNuclearBuildoutPanel'), 'AdvancedNuclearBuildoutPanel', (AdvancedNuclearBuildoutPanel) => {
         const p = new AdvancedNuclearBuildoutPanel();
+        p.setLocationClickHandler((lat: number, lon: number, facilityId?: string) => {
+          this.ctx.map?.setCenter(lat, lon, facilityId ? 7 : 6);
+          if (facilityId) this.ctx.map?.setSelectedUsNuclearFacility(facilityId);
+        });
+        return p;
+      }),
+    );
+    this.lazyPanel('nuclear-regulatory-portal', () =>
+      this.importPanel('nuclear-regulatory-portal', () => import('@/components/NrcRegulatoryPortalPanel'), 'NrcRegulatoryPortalPanel', (NrcRegulatoryPortalPanel) => {
+        const p = new NrcRegulatoryPortalPanel();
         p.setLocationClickHandler((lat: number, lon: number, facilityId?: string) => {
           this.ctx.map?.setCenter(lat, lon, facilityId ? 7 : 6);
           if (facilityId) this.ctx.map?.setSelectedUsNuclearFacility(facilityId);

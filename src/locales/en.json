@@ -1,9 +1,9 @@
 {
   "shell": {
-    "documentTitle": "NucMonitor — Real-Time Global Intelligence Dashboard",
-    "metaDescription": "Real-time global intelligence platform. Featured in WIRED. Used by 2M+ people across 190 countries. Conflicts, markets, military, open-source intelligence in one view.",
+    "documentTitle": "NucMonitor — US Nuclear & NRC Intelligence Portal",
+    "metaDescription": "US nuclear facility all-hazards and NRC regulatory portal: reactor power, Event Notifications, Federal Register filings, EPZ hazards, and ADAMS / 10 CFR lookup.",
     "offlineTitle": "You're Offline",
-    "offlineMessage": "NucMonitor requires an internet connection for real-time intelligence data.",
+    "offlineMessage": "NucMonitor requires an internet connection for live nuclear and hazard feeds.",
     "offlineRetry": "Retry"
   },
   "widgets": {
@@ -569,6 +569,7 @@
     "nuclearReactorStatus": "NRC Reactor Power Status",
     "nuclearHazards": "Facility All-Hazards Watch",
     "nuclearFacilities": "US Nuclear Facility Directory",
+    "nuclearRegulatoryPortal": "NRC Federal Register & Portal",
     "nuclearBuildout": "Advanced Nuclear Buildout",
     "nuclearHeadlines": "Nuclear Headlines",
     "nuclearRegulatory": "NRC, DOE & IAEA Official",

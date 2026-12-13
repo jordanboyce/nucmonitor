@@ -427,3 +427,183 @@
 .ner-more-head a { color: var(--nuc-accent); }
 .ner-more-table .ner-date { white-space: nowrap; }
 .ner-more-table .ner-title { font-weight: 400; }
+
+/* ── NRC Federal Register & Regulatory Portal (NrcRegulatoryPortalPanel) ── */
+.nrp-workbench {
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.035));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.09));
+  border-radius: 6px;
+  padding: 7px 8px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nrp-lookup-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px;
+}
+.nrp-lookup-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.nrp-lookup-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--nuc-accent);
+  white-space: nowrap;
+  min-width: 44px;
+}
+.nrp-lookup-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  background: var(--bg-panel, rgba(0, 0, 0, 0.25));
+  color: var(--text, #fff);
+}
+.nrp-lookup-btn {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--nuc-accent);
+  background: var(--nuc-accent-dim);
+  color: var(--text, #fff);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nrp-lookup-btn:hover { background: var(--nuc-accent); color: #000; }
+.nrp-cfr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.nrp-cfr-chip {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary, #bbb);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nrp-cfr-chip:hover {
+  border-color: var(--nuc-accent);
+  color: var(--nuc-accent);
+  background: var(--nuc-accent-dim);
+}
+.nrp-tabs { margin-bottom: 8px; }
+.nrp-type-cell { white-space: nowrap; width: 108px; }
+.nrp-type-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.nrp-type-rule { background: rgba(46, 204, 113, 0.22); color: #5ef09b; border: 1px solid rgba(46, 204, 113, 0.45); }
+.nrp-type-prorule { background: rgba(245, 197, 24, 0.2); color: var(--nuc-accent); border: 1px solid rgba(245, 197, 24, 0.45); }
+.nrp-type-notice { background: rgba(52, 152, 219, 0.2); color: #7ec8f8; border: 1px solid rgba(52, 152, 219, 0.4); }
+.nrp-comment {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nrp-comment-urgent { background: rgba(231, 76, 60, 0.25); color: #ff8c80; border: 1px solid rgba(231, 76, 60, 0.5); }
+.nrp-comment-open { background: rgba(46, 204, 113, 0.18); color: #6ef2a6; border: 1px solid rgba(46, 204, 113, 0.4); }
+.nrp-comment-closed { background: rgba(127, 140, 141, 0.2); color: var(--text-dim, #888); }
+.nrp-tag {
+  display: inline-block;
+  font-size: 9.5px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.14));
+  color: var(--text-secondary, #bbb);
+  text-decoration: none;
+}
+.nrp-tag-cfr:hover { border-color: var(--nuc-accent); color: var(--nuc-accent); }
+.nrp-abstract { margin: 4px 0 8px; font-size: 11px; line-height: 1.45; color: var(--text-secondary, #bbb); }
+.nrp-portal-grid { grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); }
+.nrp-portal-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.nrp-agency {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary, #bbb);
+}
+.nrp-cat-nrc-core .anb-tool-kind { color: var(--nuc-accent); }
+.nrp-cat-opex-pra .anb-tool-kind { color: #7ec8f8; }
+.nrp-cat-federal-ep .anb-tool-kind { color: #5ef09b; }
+.nrp-cat-standards-global .anb-tool-kind { color: #c79bff; }
+
+/* ── cross-linked events & filings in facility drawers and map popups ─── */
+.nsu-brief-btn {
+  font: inherit;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--nuc-accent);
+  background: var(--nuc-accent-dim);
+  color: var(--text, #fff);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nsu-brief-btn:hover { background: var(--nuc-accent); color: #000; }
+.nsu-related { margin: 6px 0; }
+.nsu-related-list {
+  list-style: none;
+  margin: 3px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+}
+.nsu-related-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+}
+.nsu-related-list a { color: var(--nuc-accent); }
+.popup-nuc-epz {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.popup-nuc-epz-warning { border-color: rgba(231, 76, 60, 0.55); background: rgba(231, 76, 60, 0.12); }
+.popup-nuc-epz-watch { border-color: rgba(243, 156, 18, 0.55); background: rgba(243, 156, 18, 0.12); }
+.popup-nuc-lead { width: 100%; font-size: 10.5px; color: var(--text-secondary, #bbb); }
+.popup-nuc-events { display: flex; flex-direction: column; gap: 3px; }
+.popup-nuc-event-row { font-size: 11px; display: flex; gap: 6px; align-items: baseline; }
+.popup-nuc-event-row a { color: var(--nuc-accent); white-space: nowrap; font-weight: 600; }
+.popup-nuc-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.popup-nuc-watch.active { background: var(--nuc-accent-dim); color: var(--text, #fff); }

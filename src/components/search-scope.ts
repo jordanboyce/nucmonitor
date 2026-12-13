@@ -36,6 +36,7 @@ const SIGNAL_RESULT_TYPES = new Set([
   'earthquake',
   'outage',
   'nuclear',
+  'usNuclearFacility',
 ]);
 
 const MAP_RESULT_TYPES = new Set([
@@ -46,6 +47,7 @@ const MAP_RESULT_TYPES = new Set([
   'earthquake',
   'outage',
   'nuclear',
+  'usNuclearFacility',
   'irradiator',
 ]);
 

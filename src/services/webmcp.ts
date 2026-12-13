@@ -582,6 +582,7 @@ const SEARCH_RESULT_TYPE_BUCKETS = new Set([
   'earthquake',
   'outage',
   'nuclear',
+  'usNuclearFacility',
   'irradiator',
 ]);
 const TOOL_FAILURE_MESSAGES: Record<WebMcpSpaToolName, string> = {

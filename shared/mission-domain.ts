@@ -1,5 +1,8 @@
 export const MISSION_PRESET_IDS = [
   'nuclear-hub',
+  'nrc-operations',
+  'nrc-licensing',
+  'nrc-inspector',
   'osint-newsroom',
   'macro-market-watch',
 ] as const;

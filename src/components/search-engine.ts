@@ -20,7 +20,7 @@ const DESKTOP_MAX_RESULTS = 24;
 const MOBILE_MAX_RESULTS = 5;
 
 const RESULT_TYPE_PRIORITY: readonly SearchResultType[] = [
-  'news', 'market', 'earthquake', 'outage', 'country',
+  'usNuclearFacility', 'news', 'market', 'earthquake', 'outage', 'country',
   'nuclear', 'irradiator', 'pipeline', 'cable', 'datacenter',
 ];
 

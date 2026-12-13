@@ -10,6 +10,7 @@ export type SearchResultType =
   | 'earthquake'
   | 'outage'
   | 'nuclear'
+  | 'usNuclearFacility'
   | 'irradiator';
 
 export interface SearchResult {

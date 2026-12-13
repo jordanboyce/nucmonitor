@@ -2,7 +2,9 @@ import { NUCLEAR_WATCHLIST_CHANGED_EVENT } from '@/services/nuclear-watchlist';
 import { Panel } from './Panel';
 import { escapeHtml, unsafeRawHtml } from '@/utils/sanitize';
 import { bindActivationKeys } from '@/utils/activation';
+import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
 import { NRC_REGION_NAMES } from '@/config/us-nuclear-facilities';
+import { ecfrTitle10Url } from '../../shared/nrc-federal-register';
 
 type NrcRegion = keyof typeof NRC_REGION_NAMES;
 import {
@@ -83,13 +85,15 @@ export class NuclearEventReportsPanel extends Panel {
   private safetyFailed = false;
   private category: CategoryFilter = 'all';
   private classFilter: ClassFilter = 'all';
+  private scramsOnly = false;
   private region: NrcRegion | 0 = 0;
   private mySitesOnly = false;
+  private query = '';
   private expanded: string | null = null;
   private watched = getWatchedFacilityIds();
   /** Snapshot at load so "new" survives this session's own mark-as-seen. */
   private readonly lastSeen = getLastSeenEventNumber();
-  private onLocationClick?: (lat: number, lon: number) => void;
+  private onLocationClick?: (lat: number, lon: number, facilityId?: string) => void;
 
   constructor() {
     super({
@@ -121,6 +125,11 @@ export class NuclearEventReportsPanel extends Panel {
         this.render();
         return;
       }
+      if (toggle?.dataset.toggle === 'scrams') {
+        this.scramsOnly = !this.scramsOnly;
+        this.render();
+        return;
+      }
       if (toggle?.dataset.toggle === 'my-sites') {
         this.mySitesOnly = !this.mySitesOnly;
         this.render();
@@ -138,10 +147,12 @@ export class NuclearEventReportsPanel extends Panel {
         e.stopPropagation();
         const lat = Number(locate.dataset.lat);
         const lon = Number(locate.dataset.lon);
-        if (Number.isFinite(lat) && Number.isFinite(lon)) this.onLocationClick?.(lat, lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          this.onLocationClick?.(lat, lon, locate.dataset.facility || undefined);
+        }
         return;
       }
-      if (target.closest('a')) return;
+      if (target.closest('a, input, select')) return;
       const row = target.closest<HTMLElement>('.ner-row');
       if (row?.dataset.event) {
         this.expanded = this.expanded === row.dataset.event ? null : row.dataset.event;
@@ -155,10 +166,16 @@ export class NuclearEventReportsPanel extends Panel {
       this.region = value >= 1 && value <= 4 ? (value as NrcRegion) : 0;
       this.render();
     });
+    this.content.addEventListener('input', (e) => {
+      const input = e.target as HTMLInputElement;
+      if (!input.classList.contains('ner-search')) return;
+      this.query = input.value.trim().toLowerCase();
+      this.renderEventsTableOnly();
+    });
     bindActivationKeys(this.content, '.ner-row');
   }
 
-  public setLocationClickHandler(handler: (lat: number, lon: number) => void): void {
+  public setLocationClickHandler(handler: (lat: number, lon: number, facilityId?: string) => void): void {
     this.onLocationClick = handler;
   }
 
@@ -233,11 +250,25 @@ export class NuclearEventReportsPanel extends Panel {
 
   private filtered(): NrcEventWithFacility[] {
     if (!this.data) return [];
-    return this.data.events.filter((e) =>
-      matchesCategory(e, this.category)
-      && (this.classFilter === 'all' || isDeclared(e.emergencyClass))
-      && (this.region === 0 || e.region === this.region)
-      && (!this.mySitesOnly || (e.facilityMatch !== undefined && this.watched.has(e.facilityMatch.id))));
+    const q = this.query;
+    return this.data.events.filter((e) => {
+      if (!matchesCategory(e, this.category)) return false;
+      if (this.classFilter !== 'all' && !isDeclared(e.emergencyClass)) return false;
+      if (this.scramsOnly && !isScram(e)) return false;
+      if (this.region !== 0 && e.region !== this.region) return false;
+      if (this.mySitesOnly && !(e.facilityMatch !== undefined && this.watched.has(e.facilityMatch.id))) return false;
+      if (!q) return true;
+      const hay = [
+        e.eventNumber,
+        e.title,
+        e.facility,
+        e.facilityMatch?.name ?? '',
+        e.state ?? '',
+        e.narrative,
+        ...e.cfrSections.flatMap((c) => [c.code, c.description]),
+      ].join(' ').toLowerCase();
+      return q.split(/\s+/).every((term) => hay.includes(term));
+    });
   }
 
   private renderDetail(e: NrcEventWithFacility): string {
@@ -249,7 +280,7 @@ export class NuclearEventReportsPanel extends Panel {
           <td>${u.currentPower ?? '—'}% ${escapeHtml(u.currentMode ?? '')}</td></tr>`).join('')}</tbody></table>`
       : '';
     const cfr = e.cfrSections.length
-      ? `<ul class="ner-cfr">${e.cfrSections.map((c) => `<li><code>${escapeHtml(c.code)}</code>${c.description ? ` ${escapeHtml(c.description)}` : ''}</li>`).join('')}</ul>`
+      ? `<ul class="ner-cfr">${e.cfrSections.map((c) => `<li><a href="${escapeHtml(ecfrTitle10Url(c.code))}" target="_blank" rel="noopener" title="Open 10 CFR ${escapeHtml(c.code)} on eCFR"><code>${escapeHtml(c.code)}</code></a>${c.description ? ` ${escapeHtml(c.description)}` : ''}</li>`).join('')}</ul>`
       : '';
     const facts = [
       ['Notified', `${formatDate(e.notificationDate)} ${e.notificationTime ?? ''}`],
@@ -265,7 +296,7 @@ export class NuclearEventReportsPanel extends Panel {
         ${units}${cfr}
         <div class="ner-narrative">${narrativeHtml(e.narrative)}</div>
         <div class="ner-actions">
-          ${site ? `<button type="button" class="nrs-locate ner-locate" data-lat="${site.lat}" data-lon="${site.lon}">Show ${escapeHtml(site.name)} on map</button>
+          ${site ? `<button type="button" class="nrs-locate ner-locate" data-lat="${site.lat}" data-lon="${site.lon}" data-facility="${escapeHtml(site.id)}">Show ${escapeHtml(site.name)} on map + EPZ</button>
           <button type="button" class="nrs-locate ner-watch${watching ? ' active' : ''}" data-facility="${escapeHtml(site.id)}" aria-pressed="${watching}">${watching ? '★ Watching site' : '☆ Watch site'}</button>` : ''}
           <a class="ner-source" href="${escapeHtml(e.sourceUrl)}" target="_blank" rel="noopener">NRC report ${escapeHtml(e.eventNumber)} ↗</a>
         </div>
@@ -282,18 +313,14 @@ export class NuclearEventReportsPanel extends Panel {
     super.destroy();
   }
 
-  private render(): void {
-    if (!this.data) return;
-    const all = this.data.events;
+  private renderEventsTableHtml(): string {
     const events = this.filtered();
-
-    const chips = CATEGORY_FILTERS.map(({ key, label }) => {
-      const count = all.filter((e) => matchesCategory(e, key)).length;
-      return `<button type="button" class="nrs-filter ner-cat${this.category === key ? ' active' : ''}" data-category="${key}">${escapeHtml(label)} <span class="nrs-filter-count">${count}</span></button>`;
-    }).join('');
-    const regionOptions = ([0, 1, 2, 3, 4] as const).map((r) =>
-      `<option value="${r}"${this.region === r ? ' selected' : ''}>${r === 0 ? 'All regions' : escapeHtml(NRC_REGION_NAMES[r])}</option>`).join('');
-
+    if (events.length === 0) {
+      const emptyText = this.mySitesOnly && this.watched.size === 0
+        ? 'You are not watching any sites yet. Open an event at a registry site and choose “Watch site”.'
+        : 'No events match these filters.';
+      return `<div class="panel-empty">${escapeHtml(emptyText)}</div>`;
+    }
     const rows = events.map((e) => {
       const expanded = this.expanded === e.eventNumber;
       const isNew = this.lastSeen > 0 && Number(e.eventNumber) > this.lastSeen;
@@ -323,6 +350,28 @@ export class NuclearEventReportsPanel extends Panel {
           <td class="ner-date">${escapeHtml(formatDate(e.notificationDate ?? e.reportDate))}<div class="nrs-unit-meta">#${escapeHtml(e.eventNumber)}</div></td>
         </tr>${expanded ? this.renderDetail(e) : ''}`;
     }).join('');
+    return `<table class="nrs-table ner-table"><thead><tr><th>Class</th><th>Event</th><th>Notified</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  private renderEventsTableOnly(): void {
+    const host = this.content.querySelector<HTMLElement>('.ner-list');
+    if (!host) {
+      this.render();
+      return;
+    }
+    setTrustedHtml(host, trustedHtml(this.renderEventsTableHtml(), 'NuclearEventReportsPanel list render: all dynamic values escaped'));
+  }
+
+  private render(): void {
+    if (!this.data) return;
+    const all = this.data.events;
+
+    const chips = CATEGORY_FILTERS.map(({ key, label }) => {
+      const count = all.filter((e) => matchesCategory(e, key)).length;
+      return `<button type="button" class="nrs-filter ner-cat${this.category === key ? ' active' : ''}" data-category="${key}">${escapeHtml(label)} <span class="nrs-filter-count">${count}</span></button>`;
+    }).join('');
+    const regionOptions = ([0, 1, 2, 3, 4] as const).map((r) =>
+      `<option value="${r}"${this.region === r ? ' selected' : ''}>${r === 0 ? 'All regions' : escapeHtml(NRC_REGION_NAMES[r])}</option>`).join('');
 
     const declared = all.filter((e) => !e.retracted && isDeclared(e.emergencyClass)).length;
     const scrams = all.filter((e) => !e.retracted && isScram(e)).length;
@@ -330,9 +379,6 @@ export class NuclearEventReportsPanel extends Panel {
     const atMySites = all.filter((e) => e.facilityMatch && this.watched.has(e.facilityMatch.id)).length;
     const newCount = this.lastSeen > 0 ? all.filter((e) => Number(e.eventNumber) > this.lastSeen).length : 0;
 
-    const emptyText = this.mySitesOnly && this.watched.size === 0
-      ? 'You are not watching any sites yet. Open an event at a registry site and choose “Watch site”.'
-      : 'No events match these filters.';
     const { daysCovered, daysMissing, daysFailed } = this.data;
 
     const html = `
@@ -344,15 +390,17 @@ export class NuclearEventReportsPanel extends Panel {
         <div class="nrs-card"><span class="nrs-card-label">At my sites</span><span class="nrs-card-value">${atMySites}</span></div>
         <div class="nrs-card"><span class="nrs-card-label">New since last visit</span><span class="nrs-card-value">${newCount}</span></div>
       </div>
+      <div class="nfd-toolbar">
+        <input type="search" class="nfd-search ner-search" placeholder="Search EN#, facility, 10 CFR (50.72), scram, EDG, narrative…" value="${escapeHtml(this.query)}" aria-label="Search NRC event notifications">
+      </div>
       <div class="nrs-filters">${chips}</div>
       <div class="nrs-filters ner-toolbar">
         <button type="button" class="nrs-filter${this.classFilter === 'declared' ? ' active' : ''}" data-toggle="declared" aria-pressed="${this.classFilter === 'declared'}">Unusual Event or higher</button>
+        <button type="button" class="nrs-filter${this.scramsOnly ? ' active' : ''}" data-toggle="scrams" aria-pressed="${this.scramsOnly}">Reactor trips <span class="nrs-filter-count">${scrams}</span></button>
         <button type="button" class="nrs-filter${this.mySitesOnly ? ' active' : ''}" data-toggle="my-sites" aria-pressed="${this.mySitesOnly}">★ My sites <span class="nrs-filter-count">${this.watched.size}</span></button>
         <select class="ner-region" aria-label="NRC region">${regionOptions}</select>
       </div>
-      ${events.length
-        ? `<table class="nrs-table ner-table"><thead><tr><th>Class</th><th>Event</th><th>Notified</th></tr></thead><tbody>${rows}</tbody></table>`
-        : `<div class="panel-empty">${escapeHtml(emptyText)}</div>`}
+      <div class="ner-list">${this.renderEventsTableHtml()}</div>
       ${this.renderSafetyReports()}
       <div class="nrs-footer">
         Source: <a href="${NRC_EVENT_REPORTS_INDEX}" target="_blank" rel="noopener">NRC Event Notification Reports</a>

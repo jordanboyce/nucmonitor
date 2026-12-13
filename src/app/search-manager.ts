@@ -26,6 +26,12 @@ import type { RendererKind } from '@/config/map-layer-definitions';
 import { LAYER_PRESETS, LAYER_KEY_MAP } from '@/config/commands';
 import { getCountryBbox } from '@/services/country-geometry';
 import { UNDERSEA_CABLES, NUCLEAR_FACILITIES } from '@/config/geo-map';
+import {
+  getNrcRegion,
+  NRC_REGION_NAMES,
+  US_NUCLEAR_CATEGORY_LABELS,
+  US_NUCLEAR_FACILITIES,
+} from '@/config/us-nuclear-facilities';
 import { PIPELINES } from '@/config/pipelines';
 import { AI_DATA_CENTERS } from '@/config/ai-datacenters';
 import { GAMMA_IRRADIATORS } from '@/config/irradiators';
@@ -168,6 +174,37 @@ export class SearchManager implements AppModule {
       subtitle: `${d.owner} ${d.chipType || ''}`.trim(),
       data: d,
     })));
+
+    this.ctx.searchModal.registerSource('usNuclearFacility', US_NUCLEAR_FACILITIES.map((f) => {
+      const region = getNrcRegion(f.state);
+      const dockets = [f.docket, ...(f.units ?? []).map((u) => u.docket)].filter((d): d is string => Boolean(d));
+      // Also index hyphenated NRC docket form ("05000382" -> "50-382") so staff can search either style.
+      const shortDockets = dockets.map((d) => {
+        const m = d.match(/^0(\d{2})0*(\d+)$/);
+        return m ? `${m[1]}-${m[2]}` : '';
+      }).filter(Boolean);
+      const unitMeta = (f.units ?? []).flatMap((u) => [u.name, u.type]);
+      return {
+        id: f.id,
+        title: f.name,
+        subtitle: `${f.city ? `${f.city}, ${f.state}` : f.state} · ${US_NUCLEAR_CATEGORY_LABELS[f.category]} · ${f.operator}${dockets.length ? ` · ${dockets[0]}` : ''}`,
+        searchText: [
+          f.name,
+          f.city ?? '',
+          f.state,
+          region ? NRC_REGION_NAMES[region] : '',
+          f.operator,
+          f.regulator,
+          f.category,
+          US_NUCLEAR_CATEGORY_LABELS[f.category],
+          ...dockets,
+          ...shortDockets,
+          ...unitMeta,
+          ...(f.statusAliases ?? []),
+        ].join(' '),
+        data: f,
+      };
+    }));
 
     this.ctx.searchModal.registerSource('nuclear', NUCLEAR_FACILITIES.map(n => ({
       id: n.id,
@@ -440,6 +477,7 @@ export class SearchManager implements AppModule {
       case 'cable': return 'cables';
       case 'datacenter': return 'datacenters';
       case 'nuclear': return 'nuclear';
+      case 'usNuclearFacility': return 'usNuclearFacilities';
       case 'irradiator': return 'irradiators';
       case 'earthquake': return 'natural';
       case 'outage': return 'outages';

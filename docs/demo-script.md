@@ -1,115 +1,102 @@
-# NucMonitor demo script (5 minutes)
+# NucMonitor demo script (5 minutes — NRC & All Things Nuclear Portal)
 
-A repeatable walkthrough for a funder or a pilot partner. It assumes a
-showcase build (`VITE_SHOWCASE_SCENARIO=1`, see [showcase-mode.md](showcase-mode.md)),
-so the same things light up every time. Start on the landing page, with the
+A repeatable walkthrough tailored for demoing NucMonitor to NRC colleagues,
+branch chiefs, regional leadership, or interagency partners. It assumes a
+showcase build (`VITE_SHOWCASE_SCENARIO=1`, see [showcase-mode.md](showcase-mode.md))
+so every panel lights up consistently. Start on the landing page with the
 dashboard already loaded in a second tab.
 
 ## 0:00 — Frame it (30 s)
 
-> "It's 6 a.m. at a utility. The emergency preparedness lead wants one answer
-> before the morning call: what is happening at, or near, our plants? Today
-> that answer is stitched together by hand from NRC, the Weather Service,
-> USGS, NASA and EPA. NucMonitor is that answer on one screen."
+> "Every morning, NRC operations officers, resident inspectors, project
+> managers, and emergency planners open a dozen different tabs — Power Reactor
+> Status, Event Notification Reports, Part 21, ADAMS, eCFR, Federal Register,
+> NWS, USGS, EPA RadNet, and grid alerts — to answer one question: what is
+> happening across the US nuclear landscape today? NucMonitor brings all of
+> those public open-data sources into one unified nuclear portal."
 
-Point at the landing page's one line and the four tiles (169 facilities, 8
-feeds per site, 10/50-mile rings, daily NRC reports). Click **Open the demo
-dashboard**.
+Point at the landing page's coverage tiles (169 facilities & dockets, 10/50-mile
+EPZ rings, live NRC feeds + Federal Register, 4 role-based workspaces). Click
+**Open the NucMonitor Portal**.
 
-## 0:30 — The fleet, ranked (60 s)
+## 0:30 — Fleet situational awareness & live map popups (60 s)
 
-Switch to the dashboard. Note the **Sample scenario** banner: "Everything you
-are about to see is computed by the real rules from simulated feeds, so I can
-show you a bad morning on demand."
+Switch to the dashboard. Note the **Sample scenario** banner: "Everything
+marked SAMPLE is simulated on top of the real rules and live feeds, so we can
+walk through an active morning on demand."
 
 In **Facility All-Hazards Watch**:
 
-- The list opens on **Flagged** sites. Read the top three aloud: Waterford 3
-  (warning), River Bend (warning), Diablo Canyon (warning).
-- Point at a status badge and the reason line under it: "every status says
-  which rule produced it: a Hurricane Warning covers the site, so it is a
-  warning inside the 10-mile zone. Nothing here is a black box."
-- Click **All sites** to show that most of the fleet is normal, then back to
-  **Flagged**.
+- Opens on **Flagged** sites: **Waterford 3** (Warning), **River Bend** (Warning),
+  **Diablo Canyon** (Warning).
+- Expand **Waterford 3**: walk through the 10-mile plume EPZ and 50-mile
+  ingestion EPZ signals, the live reactor power table, AND the cross-linked
+  **Recent NRC Event Notifications** and **Recent Federal Register Filings**
+  right inside one drawer.
+- Click **Show on map + EPZ**: the map flies to Waterford 3 and draws the 10-
+  and 50-mile planning-zone rings. Click the facility hexagon to show the
+  enriched **Map Popup** (live EPZ badge, live unit power %, recent ENRs,
+  `★ Watch site`, and `Print site brief`).
 
-## 1:30 — One site in depth (75 s)
+## 1:30 — Daily NRC operations: Power Status & Event Notifications (60 s)
 
-Click **Waterford 3** to open the detail drawer.
+- In **NRC Reactor Power Status**: highlight the fleet summary including
+  **Est. online GW**, filter by **NRC Region** or **★ My sites**, or type a
+  plant/docket into the search box. Expand a unit to show the 30-day sparkline
+  and direct **ADAMS docket** & **NRC unit page** links.
+- In **NRC Event Notifications**: filter by **Reactor trips**, **Unusual Event
+  or higher**, **NRC Region**, or search `50.72`. Expand the Waterford 3 trip
+  and click any **10 CFR section code** (`50.72(b)(2)...`) — it jumps straight
+  to the exact section on **eCFR**. Scroll down briefly to show live **Part 21
+  defect reports** and regional **Preliminary Notifications**.
 
-- Walk the zones top to bottom: plume zone (10 mi), ingestion zone (50 mi),
-  regional. The Hurricane Warning and the storm-surge warning sit in the plume
-  zone; the hurricane's forecast track and the telecom outage sit farther out.
-- Click **Show on map**. The map flies to the site and draws the 10- and
-  50-mile rings; the storm track and the weather polygons are visible around
-  it. "This is the planning-zone picture a state emergency manager works
-  from."
-- Click the star: "Watch site." That adds it to **my sites**, which filters
-  every panel.
+## 2:30 — The "Portal for All Things Nuclear" (75 s)
 
-## 2:45 — What the NRC said (60 s)
+Scroll to **NRC Federal Register & Portal**:
 
-Scroll to **NRC Event Notifications**.
+- **Instant 10 CFR & ADAMS Workbench**: type `50.59` or click `Part 53` to jump
+  straight into eCFR; type `50-382` (or an `ML` accession number) to jump
+  directly into ADAMS Public Search filtered on docket `05000382`.
+- **Federal Register tab**: show **Open comments** and the red **days-left
+  countdown badges** (`6d left`, `12d left`), CFR citation pills, and automatic
+  docket-to-facility cross-linking (`Waterford 3`, `Palisades`).
+- Switch to the **All Things Nuclear Portal** tab: show the 27-source curated
+  directory across **NRC Core & Oversight** (ROP, ADAMS, Public Meetings,
+  Enforcement, Generic Comms, NUREG/Reg Guides), **Operating Experience & PRA**
+  (LERSearch, NRCOE, NROD, NMED, SAPHIRE/SPAR), **Federal & Emergency Partners**
+  (DOE-NE, EIA, EPA RadNet, FEMA REP, NOAA SWPC, USGS), and **Industry,
+  Standards & Global** (IAEA PRIS, OECD-NEA, ANS, EPRI, The Second Atomic Age).
 
-- The three sample events sit at the top with a **Sample** badge: the Unusual
-  Event for the Hurricane Warning, the automatic reactor trip on loss of
-  offsite power, and Diablo Canyon's earthquake Unusual Event. Below them are
-  the real notifications the NRC published in the last 14 days.
-- Expand the reactor trip. Show the unit table (100% to 0%, hot standby), the
-  10 CFR 50.72 sections and the narrative. "This is the licensee's own report
-  as the NRC publishes it, linked to the registry site, with 'My site' and
-  'Reactor trip' flags so nobody has to read every entry."
-- Click **My sites** in the toolbar: only Waterford events remain.
+## 3:45 — Instant Cmd+K docket search, Role Presets & Morning Brief (60 s)
 
-Glance at **NRC Reactor Power Status**: Waterford 3 at 0% with the trip note,
-River Bend reduced, the fleet summary at the top. "Updated daily from the
-NRC's status file; the day-over-day column is what people check first."
+- Press **`Cmd+K` / `Ctrl+K`** and type `05000382` or `50-382` or `Palisades`
+  or `BWRX-300` — jump straight to any of the 169 US nuclear facilities with
+  EPZ rings drawn and the directory focused.
+- Show the **4 Role-Based Workspaces** (Mission Presets): **Nuclear Facilities**
+  (Full Hub), **NRC Operations & EP**, **Licensing & Rulemaking**, and
+  **Fleet & Regional Inspector**.
+- Click **`📋 Morning brief`** (or run `Print US Nuclear Fleet Morning Brief`
+  in `Cmd+K`): show the 1–2 page executive PDF/printout summarizing watched
+  sites, fleet generation & offline/reduced units, active ENRs, flagged EPZ
+  hazards, and open Federal Register comment deadlines. Also show **Print site
+  brief** and **⬇ CSV** export.
 
-## 3:45 — Take it with you (45 s)
+## 4:45 — Wrap-up & guardrails (15 s)
 
-Back in **Facility All-Hazards Watch**, open Waterford 3 again.
-
-- **Print site brief**: a one-page brief with the site facts, each zone's
-  signals, the reactor power rows and the NRC events. "This is the morning
-  meeting handout."
-- Close it. Click **Export CSV**: every facility with its current status,
-  reasons and counts. "This is what goes into a risk model or a SharePoint
-  list."
-
-## 4:30 — How partners get it (30 s)
-
-Open the settings gear briefly to show the legal links and the absence of
-any pricing, then close it.
-
-> "The public demo is public data only. A partner deployment is a private
-> instance with sign-in for your organisation; invites take effect in
-> minutes. On the roadmap, with the first pilot partner: alert delivery by
-> email, Teams and webhooks, NRC Licensee Event Reports and inspection
-> findings, and an API with docs."
-
-Return to the landing page and point at **Request partner access**. Stop.
-
-## If something goes wrong
-
-- **A panel shows an error**: the sample scenario covers the hazard feeds,
-  the map and the NRC panels; news and market panels are live and can fail
-  without affecting the story. Collapse the panel and move on.
-- **The map has no basemap**: the facility markers, rings and hazard layers
-  still draw. Say the tiles are a third-party style and continue.
-- **Someone asks whether these events are real**: no. Every sample record
-  says SAMPLE, the narrative opens with "This event is simulated", and the
-  banner names the storm, quake and fire. The rules that flagged them are the
-  real ones.
+> "Every figure links back to its public federal source — NRC, Federal Register,
+> eCFR, ADAMS, DOE, EIA, EPA, USGS, NWS, NOAA, and NASA. Zero non-public or
+> sensitive data, zero black-box scoring, and ready to customize with your own
+> RSS/Atom feeds in Settings → Custom."
 
 ## Questions to expect
 
-- *Is this an official NRC product?* No. It republishes public data and is
-  not an official NRC notification channel; every item links to its source.
-- *Where does the data come from?* NRC status and event reports (daily), NWS
-  alerts, USGS earthquakes, NASA FIRMS fire detections, NHC and EONET storm
-  tracks, EPA RadNet and Safecast radiation, and an internet-outage feed.
-- *Is anything sensitive in the registry?* No. It holds only publicly
-  documented facility information: NRC dockets, unit lists, operators,
-  license dates and public coordinates.
-- *How are the thresholds chosen?* They are written down in
-  [nuclear-hub.mdx](nuclear-hub.mdx) and in the panel's info tooltip, and
-  they are a proximity screen, not a claim about plant condition.
+- *Is this an official NRC system?* No. It aggregates public open-source data
+  only and is informational — not an official NRC notification channel. Every
+  item links back to its authoritative source.
+- *Does it contain any SUNSI, SGI, or non-public data?* No. The registry holds
+  only publicly documented facility facts (dockets, capacities, license dates,
+  public coordinates) and every live feed is public.
+- *Can staff customize it for their branch or region?* Yes: star sites to build
+  a shared **My Sites** watchlist across every panel, pick a role workspace
+  (**Ops/EP**, **Licensing**, **Inspector**), filter by **NRC Region I–IV**,
+  and add custom RSS/Atom panels under Settings → Custom.

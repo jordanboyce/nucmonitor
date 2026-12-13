@@ -27,6 +27,7 @@ export * from './NuclearEventReportsPanel';
 export * from './NuclearFacilityHazardsPanel';
 export * from './NuclearFacilityDirectoryPanel';
 export * from './AdvancedNuclearBuildoutPanel';
+export * from './NrcRegulatoryPortalPanel';
 export * from './BreakingNewsBanner';
 export * from './WorldClockPanel';
 export * from './ClimateNewsPanel';

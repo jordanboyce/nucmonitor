@@ -30,6 +30,10 @@ import {
   type SiteRiskSummary,
   type SiteRiskZone,
 } from '@/services/nuclear-site-risk';
+import type { NrcEventWithFacility } from '@/services/nrc-event-reports';
+import type { NrcFederalRegisterDocWithFacility } from '@/services/nrc-federal-register';
+import { NRC_EMERGENCY_CLASS_LABELS } from '../../shared/nrc-event-reports';
+import { FEDERAL_REGISTER_TYPE_LABELS } from '../../shared/nrc-federal-register';
 
 const ZONE_LABEL: Record<SiteRiskZone, string> = {
   plume: `Within ${PLUME_EPZ_MILES} mi`,
@@ -50,6 +54,8 @@ function link(href: string | undefined, text: string): string {
 
 export interface SiteBriefOptions {
   power?: SiteReactorPower[];
+  events?: NrcEventWithFacility[];
+  federalRegister?: NrcFederalRegisterDocWithFacility[];
   generatedAt?: Date;
 }
 
@@ -59,6 +65,8 @@ export function buildSiteBriefDocument(summary: SiteRiskSummary, options: SiteBr
   const region = getNrcRegion(f.state);
   const units = f.units ?? [];
   const power = options.power ?? [];
+  const events = (options.events ?? []).filter((e) => !e.retracted);
+  const frDocs = options.federalRegister ?? [];
 
   const facts: Array<[string, string]> = [
     ['Category', esc(US_NUCLEAR_CATEGORY_LABELS[f.category])],
@@ -88,6 +96,23 @@ export function buildSiteBriefDocument(summary: SiteRiskSummary, options: SiteBr
     </tr>`).join('');
 
   const reportDate = power[0]?.reportDate;
+
+  const eventRows = events.slice(0, 8).map((e) => {
+    const cfr = e.cfrSections.map((c) => c.code).slice(0, 3).join(', ');
+    return `<tr>
+      <td>${link(e.sourceUrl, `#${e.eventNumber}`)}</td>
+      <td>${esc(e.notificationDate ?? e.reportDate ?? '—')}</td>
+      <td>${esc(NRC_EMERGENCY_CLASS_LABELS[e.emergencyClass])}</td>
+      <td>${esc(e.title)}${cfr ? ` (${esc(cfr)})` : ''}</td>
+    </tr>`;
+  }).join('');
+
+  const frRows = frDocs.slice(0, 6).map((d) => `<tr>
+      <td>${esc(FEDERAL_REGISTER_TYPE_LABELS[d.type])}</td>
+      <td>${esc(d.publicationDate)}</td>
+      <td>${esc(d.commentsCloseOn ?? '—')}</td>
+      <td>${link(d.htmlUrl, d.title)}</td>
+    </tr>`).join('');
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -130,6 +155,12 @@ export function buildSiteBriefDocument(summary: SiteRiskSummary, options: SiteBr
   <table class="counts"><thead><tr><th>${esc(ZONE_LABEL.plume)} (plume EPZ)</th><th>${esc(ZONE_LABEL.ingestion)} (ingestion EPZ)</th><th>${esc(ZONE_LABEL.regional)}</th><th>Nearest</th></tr></thead>
   <tbody><tr><td>${summary.plume.total}</td><td>${summary.ingestion.total}</td><td>${summary.regional.total}</td><td>${esc(formatMiles(summary.nearestMi))}</td></tr></tbody></table>
   ${summary.signals.length ? `<table style="margin-top:6px"><thead><tr><th>Zone</th><th>Level</th><th>Type</th><th>Signal</th><th>Distance</th><th>Source</th></tr></thead><tbody>${signalRows}</tbody></table>` : '<p>No active public hazard signals near this site.</p>'}
+
+  ${eventRows ? `<h2>Recent NRC Event Notifications (14-day)</h2>
+  <table><thead><tr><th>EN #</th><th>Date</th><th>Class</th><th>Summary</th></tr></thead><tbody>${eventRows}</tbody></table>` : ''}
+
+  ${frRows ? `<h2>Recent Federal Register Filings</h2>
+  <table><thead><tr><th>Type</th><th>Published</th><th>Comments close</th><th>Filing</th></tr></thead><tbody>${frRows}</tbody></table>` : ''}
 
   <h2>References</h2>
   <p>${link(f.url, 'Facility reference page')} · ${link(US_NUCLEAR_REGISTRY_SOURCES.nrcEventReports, 'NRC Event Notification Reports')} · ${link(US_NUCLEAR_REGISTRY_SOURCES.nrcReactorStatus, 'NRC Power Reactor Status')}</p>

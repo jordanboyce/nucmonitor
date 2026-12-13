@@ -58,6 +58,7 @@ export const REFRESH_INTERVALS = {
   fuelPrices: 6 * 60 * 60 * 1000,
   nrcEventReports: 20 * 60 * 1000, // ENR pages post through the business day; the edge caches 15 min
   nrcReactorStatus: 30 * 60 * 1000, // NRC publishes one snapshot per day; 30 min catches the morning update without hammering nrc.gov
+  nrcFederalRegister: 30 * 60 * 1000, // Federal Register publishes daily; 30 min catches morning rulemaking and LAR notices
   fx: 6 * 60 * 60 * 1000, // all three FX keys are daily seeds; 6h picks up the new bar without polling a static payload
 
   faoFoodPriceIndex: 24 * 60 * 60 * 1000, // monthly data; refresh daily is sufficient

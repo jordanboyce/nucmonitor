@@ -961,6 +961,7 @@ export class SearchModal {
       earthquake: '\u{1F30D}',
       outage: '\u{1F4E1}',
       nuclear: '\u2622\uFE0F',
+      usNuclearFacility: '\u2622\uFE0F',
       irradiator: '\u269B\uFE0F',
     };
 

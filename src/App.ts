@@ -63,6 +63,7 @@ import { markLcpDebug } from '@/utils/lcp-debug';
 import type { MonitorPanel } from '@/components/MonitorPanel';
 import type { NuclearReactorStatusPanel } from '@/components/NuclearReactorStatusPanel';
 import type { NuclearEventReportsPanel } from '@/components/NuclearEventReportsPanel';
+import type { NrcRegulatoryPortalPanel } from '@/components/NrcRegulatoryPortalPanel';
 import type { GridAlertsPanel } from '@/components/GridAlertsPanel';
 import type { ClimateNewsPanel } from '@/components/ClimateNewsPanel';
 import { isDesktopRuntime, waitForSidecarReady } from '@/services/runtime';
@@ -625,6 +626,10 @@ export class App {
     if (shouldPrime('nuclear-events')) {
       const panel = this.state.panels['nuclear-events'] as NuclearEventReportsPanel | undefined;
       if (panel) primeTask('nuclear-events', () => panel.fetchData());
+    }
+    if (shouldPrime('nuclear-regulatory-portal')) {
+      const panel = this.state.panels['nuclear-regulatory-portal'] as NrcRegulatoryPortalPanel | undefined;
+      if (panel) primeTask('nuclear-regulatory-portal', () => panel.fetchData());
     }
     if (shouldPrime('grid-alerts')) {
       const panel = this.state.panels['grid-alerts'] as GridAlertsPanel | undefined;
@@ -2727,6 +2732,12 @@ export class App {
       () => (this.state.panels['nuclear-events'] as NuclearEventReportsPanel).fetchData(),
       REFRESH_INTERVALS.nrcEventReports,
       () => this.isPanelNearViewport('nuclear-events')
+    );
+    this.refreshScheduler.scheduleRefresh(
+      'nuclear-regulatory-portal',
+      () => (this.state.panels['nuclear-regulatory-portal'] as NrcRegulatoryPortalPanel).fetchData(),
+      REFRESH_INTERVALS.nrcFederalRegister,
+      () => this.isPanelNearViewport('nuclear-regulatory-portal')
     );
 
     this.refreshScheduler.scheduleRefresh(

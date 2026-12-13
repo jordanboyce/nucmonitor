@@ -11,6 +11,7 @@ const CORE_PANELS = [
   'nuclear-events',
   'nuclear-hazards',
   'nuclear-facilities',
+  'nuclear-regulatory-portal',
 ];
 
 // Console noise that comes from the blocked network, not from the app.

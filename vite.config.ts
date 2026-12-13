@@ -111,7 +111,7 @@ const PANEL_CLUSTER: Record<string, PanelChunkName> = {
   ClimateAnomaly: 'panels-risk',
   RadiationWatch: 'panels-risk',
   // NucMonitor nuclear hub
-  NuclearReactorStatus: 'panels-risk', NuclearEventReports: 'panels-risk', NuclearFacilityHazards: 'panels-risk', NuclearFacilityDirectory: 'panels-risk', AdvancedNuclearBuildout: 'panels-risk',
+  NuclearReactorStatus: 'panels-risk', NuclearEventReports: 'panels-risk', NuclearFacilityHazards: 'panels-risk', NuclearFacilityDirectory: 'panels-risk', AdvancedNuclearBuildout: 'panels-risk', NrcRegulatoryPortal: 'panels-risk',
   RuntimeConfig: 'panels-risk', SatelliteFires: 'panels-risk',
   GridAlerts: 'panels-energy',
   WorldClock: 'panels-risk',
@@ -626,6 +626,14 @@ const NRC_DEV_ROUTES: Record<string, NrcDevRoute> = {
     const payload = await mod.collectNrcSafetyReports(new Date());
     return { status: 200, contentType: 'application/json', body: JSON.stringify(payload) };
   },
+  '/api/nrc-federal-register': async (server) => {
+    const mod = await server.ssrLoadModule('/api/nrc-federal-register.ts');
+    const payload = await mod.collectNrcFederalRegister(new Date());
+    if (!payload) {
+      return { status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'Federal Register NRC API unavailable' }) };
+    }
+    return { status: 200, contentType: 'application/json', body: JSON.stringify(payload) };
+  },
 };
 
 function nrcReportsDevPlugin(): Plugin {
@@ -764,6 +772,9 @@ function webMcpDevSecurityHeadersPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+        if (pathname === '/sim' || pathname === '/sim/') {
+          req.url = '/sim.html';
+        }
         const isEmbedDocument = pathname === '/embed' || pathname === '/embed.html';
         res.setHeader('Origin-Agent-Cluster', '?1');
         res.setHeader('Permissions-Policy', isEmbedDocument ? 'tools=()' : 'tools=(self)');
@@ -1076,6 +1087,7 @@ export default defineConfig(({ mode }) => {
           main: resolve(__dirname, 'index.html'),
           embed: resolve(__dirname, 'embed.html'),
           settings: resolve(__dirname, 'settings.html'),
+          sim: resolve(__dirname, 'sim.html'),
         },
         output: {
           // onlyExplicitManualChunks keeps the panel clusters from forming

@@ -17,6 +17,7 @@ import { throwIfWebMcpAborted } from '@/services/webmcp';
 import { getCountryMapFocus } from '@/app/country-map-focus';
 import type { NewsItem, MapLayers } from '@/types';
 import { UNDERSEA_CABLES, NUCLEAR_FACILITIES } from '@/config/geo-map';
+import type { UsNuclearFacility } from '@/config/us-nuclear-facilities';
 import { PIPELINES } from '@/config/pipelines';
 import { AI_DATA_CENTERS } from '@/config/ai-datacenters';
 import { GAMMA_IRRADIATORS } from '@/config/irradiators';
@@ -241,6 +242,21 @@ export class SearchSelectionDispatcher {
           ctx.map?.triggerNuclearClick(facility.id);
         }, 300, epoch);
       }
+      case 'usNuclearFacility': {
+        return this.schedule((commitMatch) => {
+          const facility = this.resolveScheduledResultData<UsNuclearFacility>(
+            result,
+            commitMatch,
+          );
+          if (!facility) return false;
+          ctx.map?.enableLayer('usNuclearFacilities');
+          ctx.mapLayers.usNuclearFacilities = true;
+          ctx.map?.setCenter(facility.lat, facility.lon, 7);
+          ctx.map?.setSelectedUsNuclearFacility(facility.id);
+          const dir = ctx.panels['nuclear-facilities'] as { focusFacility?: (id: string) => void } | undefined;
+          dir?.focusFacility?.(facility.id);
+        }, 300, epoch);
+      }
       case 'irradiator': {
         return this.schedule((commitMatch) => {
           const irradiator = this.resolveScheduledResultData<typeof GAMMA_IRRADIATORS[0]>(
@@ -377,6 +393,29 @@ export class SearchSelectionDispatcher {
           ctx.unifiedSettings?.open();
         } else if (action === 'refresh') {
           window.location.reload();
+        } else if (action === 'control-room-sim') {
+          window.open('/sim', '_blank', 'noopener,noreferrer');
+        } else if (action === 'fleet-brief') {
+          void Promise.all([
+            import('@/services/nuclear-fleet-brief'),
+            import('@/services/nrc-reactor-status'),
+            import('@/services/nrc-event-reports'),
+            import('@/services/nrc-federal-register'),
+            import('@/services/nuclear-site-risk-store'),
+            import('@/services/nuclear-watchlist'),
+            import('@/utils/export-report'),
+          ]).then(([brief, reactor, events, fr, risk, watch, exp]) => {
+            const html = brief.buildFleetMorningBriefDocument({
+              reactorStatus: reactor.getLatestNrcReactorStatus(),
+              eventReports: events.getLatestNrcEventReports(),
+              federalRegister: fr.getLatestNrcFederalRegister(),
+              siteSummaries: risk.nuclearSiteRiskStore.getSnapshot().summaries,
+              watchlist: watch.getNuclearWatchlist(),
+            });
+            return exp.printReportDocument(html);
+          }).catch((err) => {
+            console.error('[SearchSelection] fleet morning brief failed', err);
+          });
         }
         break;
       case 'time':

@@ -9,6 +9,11 @@
       "permanent": true
     },
     {
+      "source": "/sim/",
+      "destination": "/sim",
+      "permanent": true
+    },
+    {
       "source": "/stocks/",
       "destination": "/stocks",
       "permanent": true
@@ -90,6 +95,10 @@
     {
       "source": "/dashboard",
       "destination": "/dashboard.html"
+    },
+    {
+      "source": "/sim",
+      "destination": "/sim.html"
     },
     {
       "source": "/stocks",

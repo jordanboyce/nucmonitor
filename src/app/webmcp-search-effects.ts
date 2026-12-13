@@ -28,6 +28,7 @@ const PERSISTENT_ENTITY_TYPES = new Set([
   'cable',
   'datacenter',
   'nuclear',
+  'usNuclearFacility',
   'irradiator',
 ]);
 
@@ -43,6 +44,8 @@ const EXTERNAL_NAVIGATION_VIEW_ACTIONS = new Set([
   'refresh',
   'route-explorer',
   'fullscreen',
+  'control-room-sim',
+  'fleet-brief',
 ]);
 
 export function searchResultEffectRequiresCancellation(

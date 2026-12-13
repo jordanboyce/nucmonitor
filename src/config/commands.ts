@@ -66,6 +66,7 @@ export const COMMANDS: Command[] = [
   { id: 'panel:nuclear-reactor-status', keywords: ['reactor status', 'nrc status', 'power reactor status', 'reactor power', 'units offline', 'refueling outage'], label: 'Panel: NRC Reactor Power Status', icon: '\u2622\uFE0F', category: 'panels' },
   { id: 'panel:nuclear-hazards', keywords: ['nuclear hazards', 'all hazards', 'facility hazards', 'earthquake nuclear plant', 'hurricane nuclear plant', 'wildfire nuclear'], label: 'Panel: Facility All-Hazards Watch', icon: '\u26A0\uFE0F', category: 'panels' },
   { id: 'panel:nuclear-facilities', keywords: ['nuclear facilities', 'facility directory', 'nuclear plants list', 'nrc docket', 'doe sites', 'fuel cycle', 'research reactors'], label: 'Panel: US Nuclear Facility Directory', icon: '\u{1F4CB}', category: 'panels' },
+  { id: 'panel:nuclear-regulatory-portal', keywords: ['federal register', 'rulemaking', '10 cfr', 'ecfr', 'adams', 'comment period', 'part 53', 'lar', 'license amendment', 'nuclear portal', 'rop', 'lersearch'], label: 'Panel: NRC Federal Register & Portal', icon: '\u2696\uFE0F', category: 'panels' },
   { id: 'panel:nuclear-buildout', keywords: ['advanced reactors', 'buildout', 'second atomic age', 'smr', 'microreactor', 'race to criticality', 'pilot program', 'janus', 'order book', 'new build'], label: 'Panel: Advanced Nuclear Buildout', icon: '\u{1F3D7}\uFE0F', category: 'panels' },
   { id: 'panel:nuclear-regulatory', keywords: ['nrc news', 'doe news', 'iaea news', 'regulatory', 'official nuclear'], label: 'Panel: NRC, DOE & IAEA Official', icon: '\u{1F3DB}\uFE0F', category: 'panels' },
   { id: 'panel:nuclear-industry', keywords: ['nuclear industry', 'world nuclear news', 'smr news', 'uranium news', 'advanced reactors'], label: 'Panel: Nuclear Industry News', icon: '\u{1F3ED}', category: 'panels' },
@@ -79,6 +80,8 @@ export const COMMANDS: Command[] = [
   { id: 'view:fullscreen', keywords: ['fullscreen', 'full screen'], label: 'Toggle fullscreen', icon: '\u26F6', category: 'view' },
   { id: 'view:settings', keywords: ['settings', 'config', 'api keys'], label: 'Open settings', icon: '\u2699\uFE0F', category: 'view' },
   { id: 'view:refresh', keywords: ['refresh', 'reload', 'refresh all'], label: 'Refresh all data', icon: '\u{1F504}', category: 'view' },
+  { id: 'view:fleet-brief', keywords: ['morning brief', 'fleet brief', 'nrc brief', 'print brief', 'shift handoff', 'daily rollup', 'pdf'], label: 'Print US Nuclear Fleet Morning Brief', icon: '\u{1F4CB}', category: 'view' },
+  { id: 'view:control-room-sim', keywords: ['simulator', 'control room', 'game', 'waterford', 'training', 'shift', 'scram', 'sim'], label: 'Open Control Room Shift Simulator (Waterford 3)', icon: '\u{1F3AE}', category: 'view' },
 
   // Time range
   { id: 'time:1h', keywords: ['1h', 'last hour', '1 hour'], label: 'Show events from last hour', icon: '\u{1F550}', category: 'actions' },

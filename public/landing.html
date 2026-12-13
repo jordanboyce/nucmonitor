@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NucMonitor · US nuclear facility all-hazards monitoring</title>
-  <meta name="description" content="One dashboard for what is happening at, or near, every US nuclear site: NRC reactor status, NRC event notifications, and the weather, seismic, fire, storm, outage and radiation signals inside each site's emergency planning zones.">
+  <title>NucMonitor · US Nuclear Intelligence &amp; Regulatory Portal</title>
+  <meta name="description" content="One portal for all things US nuclear: NRC reactor power status, Event Notifications, Part 21 &amp; Preliminary Notifications, Federal Register rulemaking &amp; comment deadlines, ADAMS / 10 CFR lookup, and 10/50-mile EPZ all-hazards monitoring.">
   <link rel="canonical" href="/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="NucMonitor · US nuclear facility all-hazards monitoring">
-  <meta property="og:description" content="NRC reactor status, NRC event notifications and the hazards inside each site's 10- and 50-mile planning zones, in one place.">
+  <meta property="og:title" content="NucMonitor · US Nuclear Intelligence &amp; Regulatory Portal">
+  <meta property="og:description" content="NRC reactor status, Event Notifications, Federal Register filings, ADAMS / 10 CFR lookup, and 10/50-mile EPZ hazards across 169 US nuclear facilities.">
   <meta property="og:image" content="/favico/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favico/favicon.ico">
@@ -79,6 +79,7 @@
     <nav aria-label="Primary">
       <a href="#dashboard">What it shows</a>
       <a href="#audience">Who it is for</a>
+      <a href="/sim">Control Room Sim</a>
       <a href="#access">Request access</a>
       <a href="/dashboard">Open the demo</a>
     </nav>
@@ -86,43 +87,44 @@
 
   <main>
     <section class="hero">
-      <p class="eyebrow">US nuclear facility all-hazards monitoring</p>
-      <h1>What is happening at, or near, every US nuclear site, on one screen.</h1>
-      <p class="lede">NucMonitor joins NRC reactor status and event notifications with the weather, earthquake, wildfire, storm, outage and radiation signals inside each site's 10- and 50-mile emergency planning zones. Every status is explainable and links back to its public source.</p>
+      <p class="eyebrow">US nuclear operations, regulatory &amp; all-hazards portal</p>
+      <h1>Every US nuclear site, NRC filing, and nearby hazard — on one screen.</h1>
+      <p class="lede">NucMonitor unifies NRC Power Reactor Status, Event Notifications, Part 21 &amp; Preliminary Notifications, Federal Register rulemaking &amp; comment deadlines, instant 10 CFR / ADAMS lookup, and live weather, seismic, wildfire, storm, grid, and radiation feeds inside each site's 10- and 50-mile emergency planning zones.</p>
       <div class="actions">
-        <a class="cta" href="/dashboard">Open the demo dashboard</a>
+        <a class="cta" href="/dashboard">Open the NucMonitor Portal</a>
+        <a class="cta secondary" href="/sim">Play Control Room Shift Sim</a>
         <a class="cta secondary" href="#access">Request partner access</a>
       </div>
-      <p class="note"><strong>Demo:</strong> the public dashboard uses public data only and may run a clearly labeled sample scenario so every panel has something to show. It is informational and not an official NRC channel.</p>
+      <p class="note"><strong>Informational demo:</strong> uses public open-source federal and international data only and may run a clearly labeled sample scenario so every panel has something to show. Not an official NRC notification channel.</p>
       <div class="status" aria-label="Coverage">
-        <div class="tile"><span class="n">169</span><span class="l">facilities in the registry</span></div>
-        <div class="tile"><span class="n">8</span><span class="l">public feeds joined per site</span></div>
-        <div class="tile"><span class="n">10 / 50 mi</span><span class="l">planning-zone rings per site</span></div>
-        <div class="tile"><span class="n">Daily</span><span class="l">NRC status and event reports</span></div>
+        <div class="tile"><span class="n">169</span><span class="l">US nuclear facilities &amp; dockets</span></div>
+        <div class="tile"><span class="n">10 / 50 mi</span><span class="l">EPZ rings &amp; explainable hazard rules</span></div>
+        <div class="tile"><span class="n">Live NRC</span><span class="l">power, ENRs, Part 21, PNs &amp; Federal Register</span></div>
+        <div class="tile"><span class="n">4 Modes</span><span class="l">Ops/EP, Licensing, Inspector &amp; Full Hub</span></div>
       </div>
     </section>
 
     <section class="section" id="dashboard">
-      <h2>What is on the dashboard</h2>
-      <p class="sub">Each panel reads a public source directly or through a seeded cache, and every hazard status says which rule produced it.</p>
+      <h2>What is in the portal</h2>
+      <p class="sub">Built for daily regulatory, operations, emergency preparedness, and licensing work — every signal is explainable and links straight to its authoritative source.</p>
       <div class="grid">
-        <div class="card"><h3>Facility All-Hazards Watch</h3><p>Every facility ranked by status (normal, watch, warning) from signals inside its planning zones, with the reason, a detail drawer and a "my sites" watchlist.</p><span class="src">NWS · USGS · NASA FIRMS · NHC / EONET · outages · EPA RadNet · Safecast</span></div>
-        <div class="card"><h3>US Nuclear Facilities Map</h3><p>About 170 registry sites with hazard overlays and 10- and 50-mile planning-zone rings for the selected site. Opens on the continental US.</p><span class="src">Registry plus the feeds above</span></div>
-        <div class="card"><h3>NRC Reactor Power Status</h3><p>Daily power of every operating commercial reactor with the NRC's reasons and change notes, fleet summary and day-over-day deltas.</p><span class="src">NRC Power Reactor Status Report</span></div>
-        <div class="card"><h3>NRC Event Notifications</h3><p>Event Notification Reports for the last 14 days, linked to registry sites and filterable by category, emergency class, region and "my sites".</p><span class="src">NRC Event Notification Reports</span></div>
-        <div class="card"><h3>Facility Directory and site briefs</h3><p>Searchable registry with dockets, units, reactor types, net MWe, license expirations and operators. Export the table with current hazard status to CSV, or print a one-page site brief.</p><span class="src">NRC, DOE, EIA, IAEA PRIS</span></div>
-        <div class="card"><h3>Radiation Watch and news</h3><p>RadNet and Safecast anomaly detection beside agency releases and industry and policy coverage.</p><span class="src">EPA RadNet · Safecast · NRC, DOE, IAEA feeds</span></div>
+        <div class="card"><h3>Facility All-Hazards Watch &amp; Map</h3><p>169 US nuclear facilities ranked by status (normal, watch, warning) from signals inside 10-mile plume and 50-mile ingestion EPZ rings, with live map popups and a shared "my sites" watchlist.</p><span class="src">NWS · USGS · NASA FIRMS · NHC / EONET · EPA RadNet · Safecast · Outages</span></div>
+        <div class="card"><h3>NRC Reactor Power &amp; Fleet Brief</h3><p>Daily power level and 30-day sparkline for every operating commercial reactor, estimated online GW, NRC Region &amp; watchlist filters, and a one-click printable US Nuclear Fleet Morning Brief.</p><span class="src">NRC Power Reactor Status Report</span></div>
+        <div class="card"><h3>NRC Event Notifications, Part 21 &amp; PNs</h3><p>14 days of Event Notification Reports with clickable 10 CFR eCFR links, scram &amp; emergency class filters, full-text search, plus 10 CFR Part 21 defect reports and regional Preliminary Notifications.</p><span class="src">NRC ENRs · Part 21 · Preliminary Notifications</span></div>
+        <div class="card"><h3>NRC Federal Register &amp; Nuclear Portal</h3><p>Live NRC rules, proposed rules (including Part 53), license amendment requests and comment deadline countdowns — paired with instant 10 CFR eCFR / ADAMS lookup and a 27-source nuclear portal directory.</p><span class="src">Federal Register API · eCFR · ADAMS · INL · DOE · IAEA</span></div>
+        <div class="card"><h3>Facility Directory, Docket Search &amp; Briefs</h3><p>Cmd+K search across all 169 facilities and NRC dockets, unit specs, license expirations, cross-linked ENRs and Federal Register filings, CSV export, and printable one-page site briefs.</p><span class="src">NRC Facility Finder · ADAMS · DOE · EIA · IAEA PRIS</span></div>
+        <div class="card"><h3>Advanced Buildout, Grid Stress &amp; News</h3><p>Advanced-reactor buildout &amp; restart trackers, ISO/RTO Power Grid Alerts with NOAA geomagnetic storm exposure, EPA RadNet anomaly watch, and curated regulatory, industry and policy news.</p><span class="src">The Second Atomic Age · EIA-930 · NOAA SWPC · Official &amp; Trade Feeds</span></div>
       </div>
     </section>
 
     <section class="section" id="audience">
       <h2>Who it is for</h2>
-      <p class="sub">The same morning picture that emergency preparedness, operations and risk teams rebuild by hand from six federal sites.</p>
+      <p class="sub">One unified situational awareness and regulatory reference surface replacing a dozen open federal browser tabs.</p>
       <div class="audience">
-        <div><strong>Utilities and operators</strong><span>A fleet view of what is near each plant and what the NRC published overnight.</span></div>
-        <div><strong>Vendors and fuel-cycle suppliers</strong><span>Outages, restarts and events at the sites you serve.</span></div>
-        <div><strong>Insurers and risk analysts</strong><span>Hazard exposure by site, with distances to the planning zones.</span></div>
-        <div><strong>State and local emergency agencies</strong><span>One map of facilities, active alerts and radiation readings.</span></div>
+        <div><strong>NRC technical staff &amp; leadership</strong><span>Morning fleet rollup, Federal Register comment deadlines, instant 10 CFR / ADAMS lookup, and role-based Ops/EP, Licensing, and Inspector workspaces.</span></div>
+        <div><strong>Utilities &amp; plant operators</strong><span>A fleet view of what is near each plant, grid stress, and what the NRC published overnight, with one-page site briefs.</span></div>
+        <div><strong>State &amp; federal emergency planners</strong><span>One map of 169 US facilities, 10/50-mile EPZ rings, active weather/seismic/fire alerts, and radiation monitors.</span></div>
+        <div><strong>Researchers, vendors &amp; analysts</strong><span>Docket-linked operating experience, Part 21 defects, advanced-reactor buildout trackers, and international nuclear portals.</span></div>
       </div>
     </section>
 

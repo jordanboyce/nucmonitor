@@ -752,7 +752,10 @@ for changed_path in "${CHANGED_PATHS[@]}"; do
   # naming convention is a guess, and most seeders have no matching test.
   [ -f "$seed_candidate" ] && SEED_TESTS+=("$seed_candidate")
 done
-SERVER_TESTS=("tests/handlers.test.mts" "tests/server-handlers.test.mjs")
+SERVER_TESTS=()
+for _srv_test in "tests/handlers.test.mts" "tests/server-handlers.test.mjs"; do
+  [ -f "$_srv_test" ] && SERVER_TESTS+=("$_srv_test")
+done
 
 # Subtract any test file that's already going to be run by a category
 # glob (RUN_RESILIENCE's resilience-* glob, RUN_SERVER's SERVER_TESTS
@@ -809,7 +812,7 @@ if [ "$RUN_ALL" != true ]; then
       echo "  No matching seed tests found, skipping."
     fi
   fi
-  if [ "$RUN_SERVER" = true ]; then
+  if [ "$RUN_SERVER" = true ] && [ "${#SERVER_TESTS[@]}" -gt 0 ]; then
     echo "Running server handler tests (server/ changed)..."
     timeout 120 npx tsx --test --test-concurrency="$WM_PREPUSH_TEST_CONCURRENCY" "${SERVER_TESTS[@]}" || exit 1
   fi

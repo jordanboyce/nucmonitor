@@ -470,30 +470,26 @@ export const VARIANT_FEEDS: Record<string, Record<string, ServerFeed[]>> = {
   // tests/news-feed-key-parity.test.mts).
   nuclear: {
     'nuclear-headlines': [
-      // Faster-churn copies of the regulatory/industry feeds (distinct URLs:
-      // the parsed RSS cache is keyed by variant + URL and retains names).
-      { name: 'World Nuclear News', url: gn('site:world-nuclear-news.org when:1d') },
-      { name: 'ANS Nuclear Newswire', url: gn('site:ans.org nuclear when:1d') },
-      { name: 'NRC News', url: gn('site:nrc.gov when:2d') },
-      { name: 'Reuters Nuclear', url: gn('site:reuters.com (nuclear OR reactor OR uranium OR NRC) when:1d') },
-      { name: 'AP Nuclear', url: gn('site:apnews.com (nuclear plant OR reactor OR "nuclear regulatory") when:2d') },
-      { name: 'US Nuclear Plants', url: gn('("nuclear plant" OR "nuclear power plant" OR "nuclear station") (outage OR refueling OR restart OR shutdown OR NRC OR license) when:1d') },
+      { name: 'World Nuclear News', url: 'https://www.world-nuclear-news.org/rss' },
+      { name: 'POWER Magazine Nuclear', url: 'https://www.powermag.com/category/nuclear/feed/' },
+      { name: 'ANS Nuclear Newswire', url: gn('site:ans.org nuclear when:2d') },
+      { name: 'Reuters Nuclear', url: gn('site:reuters.com (nuclear OR reactor OR uranium OR NRC) when:2d') },
+      { name: 'AP Nuclear', url: gn('site:apnews.com (nuclear plant OR reactor OR "nuclear regulatory") when:3d') },
+      { name: 'US Nuclear Plants', url: gn('("nuclear plant" OR "nuclear power plant" OR "nuclear station") (outage OR refueling OR restart OR shutdown OR NRC OR license) when:2d') },
       { name: 'Utility Dive Nuclear', url: gn('site:utilitydive.com nuclear when:3d') },
-      { name: 'POWER Magazine Nuclear', url: gn('site:powermag.com nuclear when:3d') },
     ],
     'nuclear-regulatory': [
-      { name: 'NRC News', url: gn('site:nrc.gov when:7d') },
-      { name: 'NRC Event Reports', url: gn('site:nrc.gov ("event notification" OR "event report" OR "inspection report" OR "confirmatory action") when:7d') },
+      { name: 'NRC Federal Register', url: 'https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=nuclear-regulatory-commission' },
+      { name: 'NRC News Releases', url: 'https://www.nrc.gov/public-involve/listserver/rss/news-releases.xml' },
+      { name: 'EIA Today in Energy', url: 'https://www.eia.gov/rss/todayinenergy.xml' },
       { name: 'DOE Nuclear Energy', url: gn('site:energy.gov (nuclear OR reactor OR uranium OR HALEU) when:7d') },
       { name: 'NNSA', url: gn('site:energy.gov/nnsa when:7d') },
-      { name: 'DOE Environmental Management', url: gn('site:energy.gov/em when:7d') },
-      { name: 'EIA Nuclear', url: gn('site:eia.gov nuclear when:7d') },
       { name: 'IAEA News', url: gn('site:iaea.org when:3d') },
       { name: 'EPA RadNet', url: gn('site:epa.gov (radnet OR radiation OR radiological) when:14d') },
       { name: 'FEMA & Emergency Management', url: gn('site:fema.gov (nuclear OR radiological) when:14d') },
     ],
     'nuclear-industry': [
-      { name: 'World Nuclear News', url: gn('site:world-nuclear-news.org when:2d') },
+      { name: 'World Nuclear News', url: 'https://www.world-nuclear-news.org/rss' },
       { name: 'ANS Nuclear Newswire', url: gn('site:ans.org nuclear when:3d') },
       { name: 'NEI', url: gn('site:nei.org when:7d') },
       { name: 'Exchange Monitor', url: gn('site:exchangemonitor.com when:3d') },
@@ -503,10 +499,10 @@ export const VARIANT_FEEDS: Record<string, Record<string, ServerFeed[]>> = {
       { name: 'Nuclear & Data Centers', url: gn('(nuclear AND ("data center" OR hyperscaler OR Microsoft OR Amazon OR Google OR Meta) AND (power OR reactor OR PPA)) when:3d') },
     ],
     'nuclear-policy': [
+      { name: 'Bulletin of Atomic Scientists', url: 'https://thebulletin.org/feed/' },
       { name: 'Nuclear Policy', url: gn('("nuclear energy" OR "nuclear power") (Congress OR Senate OR "White House" OR "executive order" OR legislation OR ADVANCE Act) when:3d') },
       { name: 'Spent Fuel & Waste', url: gn('("spent nuclear fuel" OR "nuclear waste" OR "Yucca Mountain" OR "interim storage" OR WIPP OR ISFSI) when:7d') },
       { name: 'Nuclear Security & Nonproliferation', url: gn('(nonproliferation OR "nuclear security" OR "nuclear safeguards" OR "nuclear material") when:3d') },
-      { name: 'Bulletin of Atomic Scientists', url: gn('site:thebulletin.org when:7d') },
       { name: 'Union of Concerned Scientists', url: gn('site:ucs.org nuclear when:14d') },
       { name: 'State Radiation Programs', url: gn('("radiation control" OR "radiological emergency" OR "emergency planning zone" OR "potassium iodide") nuclear when:7d') },
     ],

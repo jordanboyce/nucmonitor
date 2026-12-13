@@ -5,6 +5,10 @@ import type { ListNaturalEventsResponse } from '@/generated/client/worldmonitor/
 import { createCircuitBreaker } from '@/utils/circuit-breaker';
 import { getHydratedData } from '@/services/bootstrap';
 import { NaturalServiceClient } from '@/services/generated-rpc-clients';
+import {
+  PUBLIC_EONET_EVENTS_URL,
+  parseEonetEventsJson,
+} from '../../shared/public-federal-hazards';
 
 const CATEGORY_ICONS: Record<NaturalEventCategory, string> = {
   severeStorms: '🌀',
@@ -80,6 +84,52 @@ export function toNaturalEvent(e: NaturalMapEvent): NaturalEvent {
   };
 }
 
+async function fetchDirectEonetEvents(): Promise<ListNaturalEventsResponse> {
+  const resp = await fetch(PUBLIC_EONET_EVENTS_URL, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!resp.ok) throw new Error(`Direct NASA EONET fetch failed: ${resp.status}`);
+  const raw = await resp.json();
+  const parsed = parseEonetEventsJson(raw);
+  return {
+    events: parsed.map((e) => ({
+      id: e.id,
+      title: e.title,
+      description: e.description ?? '',
+      category: e.category,
+      categoryTitle: e.categoryTitle,
+      lat: e.lat,
+      lon: e.lon,
+      date: e.date.getTime(),
+      magnitude: e.magnitude ?? 0,
+      magnitudeUnit: e.magnitudeUnit ?? '',
+      sourceUrl: e.sourceUrl ?? '',
+      sourceName: e.sourceName ?? 'NASA EONET',
+      closed: e.closed,
+      stormId: '',
+      stormName: '',
+      basin: '',
+      stormCategory: 0,
+      classification: '',
+      windKt: 0,
+      pressureMb: 0,
+      movementDir: '',
+      movementSpeedKt: 0,
+      forecastTrack: [],
+      conePolygon: [],
+      pastTrack: [],
+      canonicalId: '',
+      matchingConfidence: '',
+      canonicalAliases: [],
+      windAveragingPeriodMinutes: 0,
+      agencyObservations: [],
+    })) as unknown as ListNaturalEventsResponse['events'],
+    fetchedAt: Date.now(),
+    dataAvailable: parsed.length > 0,
+  };
+}
+
 export async function fetchNaturalEvents(_days = 30): Promise<NaturalEvent[]> {
   const hydrated = getHydratedData('naturalEvents') as ListNaturalEventsResponse | undefined;
   if (hydrated?.events?.length) {
@@ -88,7 +138,14 @@ export async function fetchNaturalEvents(_days = 30): Promise<NaturalEvent[]> {
   }
 
   const response = await breaker.execute(async () => {
-    return client.listNaturalEvents({ days: 30 });
+    try {
+      const rpc = await client.listNaturalEvents({ days: 30 });
+      if (rpc.events.length > 0) return rpc;
+    } catch {
+      // Standalone Vercel deployments without Railway/Redis fall back directly
+      // to the public CORS-enabled NASA EONET v3 API below.
+    }
+    return fetchDirectEonetEvents();
   }, emptyFallback, { shouldCache: (r) => r.events.length > 0 });
 
   return (response.events || []).map(toNaturalEvent);

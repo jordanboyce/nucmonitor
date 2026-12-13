@@ -123,6 +123,11 @@ export class NuclearReactorStatusPanel extends Panel {
         printFleetMorningBrief();
         return;
       }
+      const refreshBtn = target.closest<HTMLElement>('[data-nrs-action="refresh"]');
+      if (refreshBtn) {
+        void this.fetchData();
+        return;
+      }
       const siteBrief = target.closest<HTMLElement>('.nrs-brief');
       if (siteBrief?.dataset.facility) {
         e.stopPropagation();
@@ -260,7 +265,12 @@ export class NuclearReactorStatusPanel extends Panel {
       return `
         <tr class="nrs-row${expanded ? ' expanded' : ''}" data-unit="${escapeHtml(u.unit)}" tabindex="0" aria-expanded="${expanded}">
           <td class="nrs-unit"><div class="nrs-unit-name">${escapeHtml(u.unit)}</div><div class="nrs-unit-meta">${meta}</div></td>
-          <td class="nrs-power"><span class="nrs-power-pill ${powerClass(u.power)}">${u.power}%</span></td>
+          <td class="nrs-power">
+            <div class="nrs-power-wrap">
+              <span class="nrs-power-pill ${powerClass(u.power)}">${u.power}%</span>
+              <span class="nrs-power-bar" aria-hidden="true"><span class="nrs-power-fill ${powerClass(u.power)}" style="width:${Math.max(0, Math.min(100, u.power))}%"></span></span>
+            </div>
+          </td>
           <td class="nrs-delta ${u.delta && u.delta < 0 ? 'down' : u.delta && u.delta > 0 ? 'up' : ''}">${escapeHtml(delta)}</td>
           <td class="nrs-reason">${escapeHtml(u.reason || u.change || '')}</td>
         </tr>${detail}`;
@@ -294,7 +304,19 @@ export class NuclearReactorStatusPanel extends Panel {
     const regionOptions = ([0, 1, 2, 3, 4] as const).map((r) =>
       `<option value="${r}"${this.region === r ? ' selected' : ''}>${r === 0 ? 'All regions' : escapeHtml(NRC_REGION_NAMES[r])}</option>`).join('');
 
+    const provBadge = this.data.sample === 'fallback'
+      ? '<span class="nuc-prov-pill nuc-prov-sample">◆ SAMPLE FALLBACK</span>'
+      : this.data.sample === 'overrides'
+        ? '<span class="nuc-prov-pill nuc-prov-sample">● LIVE NRC + SAMPLE OVERLAY</span>'
+        : '<span class="nuc-prov-pill nuc-prov-live">● LIVE · nrc.gov</span>';
+    const updatedTime = this.data.fetchedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
     const html = `
+      <div class="nuc-prov-bar">
+        ${provBadge}
+        <span class="nuc-prov-meta">Report ${escapeHtml(summary.reportDate)} · synced ${escapeHtml(updatedTime)}</span>
+        <button type="button" class="nuc-prov-refresh" data-nrs-action="refresh" title="Refresh NRC Power Reactor Status">↻ Refresh</button>
+      </div>
       <div class="nrs-summary">
         <div class="nrs-card"><span class="nrs-card-label">Units reported</span><span class="nrs-card-value">${summary.unitsReported}</span></div>
         <div class="nrs-card nrs-card-full"><span class="nrs-card-label">At 100%</span><span class="nrs-card-value">${summary.atFullPower}</span></div>

@@ -605,6 +605,10 @@ export class EventHandlerManager implements AppModule {
       }
     });
 
+    document.getElementById('headerBriefBtn')?.addEventListener('click', () => {
+      void import('@/components/nuclear-site-ui').then((m) => m.printFleetMorningBrief());
+    });
+
     document.getElementById('embedLinkBtn')?.addEventListener('click', () => {
       this.openEmbedDialog();
     });

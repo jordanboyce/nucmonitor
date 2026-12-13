@@ -70,6 +70,12 @@ const PUBLIC_SINGLE_KEY_BOOTSTRAP_KEYS = new Set([
   ...bootstrapTierKeyNames('on-demand'),
   PUBLIC_WEATHER_BOOTSTRAP_KEY,
 ]);
+const PUBLIC_NRC_DATA_PATHS = new Set([
+  '/api/nrc-reactor-status',
+  '/api/nrc-event-reports',
+  '/api/nrc-safety-reports',
+  '/api/nrc-federal-register',
+]);
 export const WM_SESSION_DEGRADED_EVENT = 'wm-session-degraded';
 
 export type WmSessionDegradedDetail = { reason: WmSessionDeadReason };
@@ -961,6 +967,7 @@ function isCredentiallessPublicDataRequest(
   const pathname = stripTrailingSlashes(parsed.pathname);
   const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
   if (isPublicSharedRpcRequest(parsed, method)) return true;
+  if (method.toUpperCase() === 'GET' && PUBLIC_NRC_DATA_PATHS.has(pathname)) return true;
   if (pathname !== '/api/bootstrap' || method.toUpperCase() !== 'GET') return false;
 
   const params = Array.from(parsed.searchParams.keys());

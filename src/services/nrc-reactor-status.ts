@@ -1,3 +1,4 @@
+import { SHARED_READ_CREDENTIALS } from '@/config/access-mode';
 import { createCircuitBreaker } from '@/utils/circuit-breaker';
 import { toApiUrl } from '@/services/runtime';
 import {
@@ -88,6 +89,7 @@ export async function fetchNrcReactorStatus(): Promise<NrcReactorStatusResult | 
   try {
     payload = await breaker.execute(async () => {
       const resp = await fetch(toApiUrl('/api/nrc-reactor-status'), {
+        credentials: SHARED_READ_CREDENTIALS,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!resp.ok) throw new Error(`NRC reactor status fetch failed: ${resp.status}`);

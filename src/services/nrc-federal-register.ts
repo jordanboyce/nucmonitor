@@ -1,3 +1,4 @@
+import { SHARED_READ_CREDENTIALS } from '@/config/access-mode';
 import { createCircuitBreaker } from '@/utils/circuit-breaker';
 import { toApiUrl } from '@/services/runtime';
 import { SHOWCASE_SAMPLE_TAG, SHOWCASE_SCENARIO_ENABLED } from '@/config/showcase';
@@ -166,6 +167,7 @@ export async function fetchNrcFederalRegister(): Promise<NrcFederalRegisterResul
   try {
     payload = await breaker.execute(async () => {
       const resp = await fetch(toApiUrl('/api/nrc-federal-register'), {
+        credentials: SHARED_READ_CREDENTIALS,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!resp.ok) throw new Error(`NRC Federal Register fetch failed: ${resp.status}`);

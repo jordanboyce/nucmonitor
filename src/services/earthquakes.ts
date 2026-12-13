@@ -3,6 +3,10 @@ import type { Earthquake as ProtoEarthquake, ListEarthquakesResponse } from '@/g
 import { createCircuitBreaker } from '@/utils/circuit-breaker';
 import { getHydratedData } from '@/services/bootstrap';
 import { SeismologyServiceClient } from '@/services/generated-rpc-clients';
+import {
+  PUBLIC_USGS_EARTHQUAKES_URL,
+  parseUsgsEarthquakesGeoJson,
+} from '../../shared/public-federal-hazards';
 
 // Proto Earthquake.source / .category (fields 12 / 13) carry USGS vs NRCan
 // attribution. Keep the union so dashboard/MCP can narrow 'usgs' | 'nrcan'.
@@ -23,6 +27,16 @@ const emptyFallback: ListEarthquakesResponse = { earthquakes: [] };
 // the whole natural-events load. At the deadline the saved list is returned.
 const EARTHQUAKE_REQUEST_TIMEOUT_MS = 10_000;
 
+async function fetchDirectUsgsEarthquakes(): Promise<ListEarthquakesResponse> {
+  const resp = await fetch(PUBLIC_USGS_EARTHQUAKES_URL, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(EARTHQUAKE_REQUEST_TIMEOUT_MS),
+  });
+  if (!resp.ok) throw new Error(`Direct USGS earthquakes fetch failed: ${resp.status}`);
+  const raw = await resp.json();
+  return { earthquakes: parseUsgsEarthquakesGeoJson(raw) as unknown as ProtoEarthquake[] };
+}
+
 export async function fetchEarthquakes(): Promise<Earthquake[]> {
   const hydrated = getHydratedData('earthquakes') as ListEarthquakesResponse | undefined;
   if (hydrated?.earthquakes?.length) {
@@ -31,10 +45,17 @@ export async function fetchEarthquakes(): Promise<Earthquake[]> {
   }
 
   const response = await breaker.execute(async () => {
-    return client.listEarthquakes(
-      { minMagnitude: 0, start: 0, end: 0, pageSize: 0, cursor: '' },
-      { signal: AbortSignal.timeout(EARTHQUAKE_REQUEST_TIMEOUT_MS) },
-    );
+    try {
+      const rpc = await client.listEarthquakes(
+        { minMagnitude: 0, start: 0, end: 0, pageSize: 0, cursor: '' },
+        { signal: AbortSignal.timeout(EARTHQUAKE_REQUEST_TIMEOUT_MS) },
+      );
+      if (rpc.earthquakes.length > 0) return rpc;
+    } catch {
+      // Standalone Vercel deployments without Railway/Redis fall back directly
+      // to the public CORS-enabled USGS earthquake feed below.
+    }
+    return fetchDirectUsgsEarthquakes();
   }, emptyFallback, { shouldCache: (r) => r.earthquakes.length > 0, staleRefreshMode: 'await' });
   return response.earthquakes as Earthquake[];
 }

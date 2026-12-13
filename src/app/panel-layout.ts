@@ -639,8 +639,8 @@ export class PanelLayoutManager implements AppModule {
           </div>
           <div class="region-selector">
             <select id="regionSelect" class="region-select" aria-label="${t('header.selectRegion')}">
+              <option value="america" selected>${t('components.deckgl.views.americas')}</option>
               <option value="global">${t('components.deckgl.views.global')}</option>
-              <option value="america">${t('components.deckgl.views.americas')}</option>
             </select>
           </div>
           <span id="missionPresetMount" class="mission-preset-mount"></span>
@@ -649,6 +649,8 @@ export class PanelLayoutManager implements AppModule {
           </button>
         </div>
         <div class="header-right">
+          ${this.ctx.isDesktopApp ? '' : '<a href="/sim" class="header-sim-link" id="headerSimLink" title="Play Control Room Shift Simulator (Waterford Unit 3)"><span class="header-sim-dot" aria-hidden="true"></span>Control Room Sim</a>'}
+          <button type="button" class="copy-link-btn header-brief-btn" id="headerBriefBtn" title="Print US Nuclear Fleet Morning Brief">Morning Brief</button>
           <button class="search-btn" id="searchBtn"><kbd>⌘K</kbd> ${t('header.search')}</button>
           ${this.ctx.isDesktopApp ? '' : `<button class="copy-link-btn" id="copyLinkBtn">${t('header.copyLink')}</button>`}
           ${this.ctx.isDesktopApp ? '' : `<button class="copy-link-btn embed-link-btn" id="embedLinkBtn">${t('header.embed')}</button>`}
@@ -694,6 +696,7 @@ export class PanelLayoutManager implements AppModule {
         </button>
         <div class="mobile-menu-divider"></div>
         <div class="mobile-menu-footer-links">
+          <a href="/sim">Control Room Sim</a>
           <a href="https://www.nrc.gov/documents-reports/document-collections/events-reports-associated-with" target="_blank" rel="noopener">NRC reports</a>
           <a href="https://github.com/jordanboyce/nucmonitor" target="_blank" rel="noopener">Source</a>
         </div>

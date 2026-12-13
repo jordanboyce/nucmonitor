@@ -1720,19 +1720,20 @@ export class DataLoaderManager implements AppModule {
     if (earthquakeResult.status === 'fulfilled') {
       this.ctx.intelligenceCache.earthquakes = earthquakeResult.value;
       this.ctx.map?.setEarthquakes(earthquakeResult.value);
-      nuclearSiteRiskStore.setEarthquakes(earthquakeResult.value);
+      nuclearSiteRiskStore.setEarthquakes(earthquakeResult.value, { sample: Boolean(showcase) });
       this.ctx.statusPanel?.updateApi('USGS', { status: 'ok' });
       dataFreshness.recordUpdate('usgs', earthquakeResult.value.length);
     } else {
       this.ctx.intelligenceCache.earthquakes = [];
       this.ctx.map?.setEarthquakes([]);
+      nuclearSiteRiskStore.setEarthquakes([], { sample: false });
       this.ctx.statusPanel?.updateApi('USGS', { status: 'error' });
       dataFreshness.recordError('usgs', String(earthquakeResult.reason));
     }
 
     if (eonetResult.status === 'fulfilled') {
       this.ctx.map?.setNaturalEvents(eonetResult.value);
-      nuclearSiteRiskStore.setNaturalEvents(eonetResult.value);
+      nuclearSiteRiskStore.setNaturalEvents(eonetResult.value, { sample: Boolean(showcase) });
       this.ctx.statusPanel?.updateFeed('EONET', {
         status: 'ok',
         itemCount: eonetResult.value.length,
@@ -1740,6 +1741,7 @@ export class DataLoaderManager implements AppModule {
       this.ctx.statusPanel?.updateApi('NASA EONET', { status: 'ok' });
     } else {
       this.ctx.map?.setNaturalEvents([]);
+      nuclearSiteRiskStore.setNaturalEvents([], { sample: false });
       this.ctx.statusPanel?.updateFeed('EONET', { status: 'error', errorMessage: String(eonetResult.reason) });
       this.ctx.statusPanel?.updateApi('NASA EONET', { status: 'error' });
     }
@@ -1774,13 +1776,15 @@ export class DataLoaderManager implements AppModule {
 
   async loadWeatherAlerts(): Promise<void> {
     try {
-      const alerts = getShowcaseScenario()?.weatherAlerts ?? await fetchWeatherAlerts();
+      const showcase = getShowcaseScenario();
+      const alerts = showcase?.weatherAlerts ?? await fetchWeatherAlerts();
       this.ctx.map?.setWeatherAlerts(alerts);
-      nuclearSiteRiskStore.setWeatherAlerts(alerts);
+      nuclearSiteRiskStore.setWeatherAlerts(alerts, { sample: Boolean(showcase) });
       this.ctx.map?.setLayerReady('weather', alerts.length > 0);
       this.ctx.statusPanel?.updateFeed('Weather', { status: 'ok', itemCount: alerts.length });
       dataFreshness.recordUpdate('weather', alerts.length);
     } catch (error) {
+      nuclearSiteRiskStore.setWeatherAlerts([], { sample: false });
       this.ctx.map?.setLayerReady('weather', false);
       this.ctx.statusPanel?.updateFeed('Weather', { status: 'error' });
       dataFreshness.recordError('weather', String(error));
@@ -1792,9 +1796,10 @@ export class DataLoaderManager implements AppModule {
 
     tasks.push((async () => {
       try {
-        const outages = getShowcaseScenario()?.outages ?? await fetchInternetOutages();
+        const showcase = getShowcaseScenario();
+        const outages = showcase?.outages ?? await fetchInternetOutages();
         this.ctx.intelligenceCache.outages = outages;
-        nuclearSiteRiskStore.setOutages(outages);
+        nuclearSiteRiskStore.setOutages(outages, { sample: Boolean(showcase) });
         dataFreshness.recordUpdate('outages', outages.length);
         if (this.ctx.mapLayers.outages) {
           this.ctx.map?.setOutages(outages);
@@ -1974,7 +1979,7 @@ export class DataLoaderManager implements AppModule {
 
         const mapFires = toMapFires(flat);
         this.ctx.map?.setFires(mapFires);
-        nuclearSiteRiskStore.setFires(mapFires);
+        nuclearSiteRiskStore.setFires(mapFires, { sample: Boolean(showcase) });
 
         (this.ctx.panels['satellite-fires'] as SatelliteFiresPanel)?.update(stats, totalCount);
 
@@ -2006,10 +2011,11 @@ export class DataLoaderManager implements AppModule {
 
   async loadRadiationWatch(): Promise<void> {
     try {
-      const result = getShowcaseScenario()?.radiation ?? await fetchRadiationWatch();
+      const showcase = getShowcaseScenario();
+      const result = showcase?.radiation ?? await fetchRadiationWatch();
       const anomalies = result.observations.filter((observation) => observation.severity !== 'normal');
       this.callPanel('radiation-watch', 'setData', result);
-      nuclearSiteRiskStore.setRadiation(result.observations);
+      nuclearSiteRiskStore.setRadiation(result.observations, { sample: Boolean(showcase) });
       this.ctx.intelligenceCache.radiation = result;
       this.ctx.map?.setRadiationObservations(anomalies);
       this.ctx.map?.setLayerReady('radiationWatch', anomalies.length > 0);

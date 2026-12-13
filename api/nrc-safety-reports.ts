@@ -2,6 +2,7 @@
 import { getCorsHeaders, isDisallowedOrigin } from './_cors.js';
 // @ts-expect-error — JS module, no declaration file
 import { validateApiKey } from './_api-key.js';
+import { isPartnerMode } from './_partner-access.js';
 // @ts-expect-error — JS module, no declaration file
 import { checkRateLimit } from './_rate-limit.js';
 // @ts-expect-error — JS module, no declaration file
@@ -131,9 +132,12 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: 'Method not allowed' }, 405, corsHeaders);
   }
 
-  const keyCheck = await validateApiKey(req);
-  if (keyCheck.required && !keyCheck.valid) {
-    return jsonResponse({ error: keyCheck.error }, 401, corsHeaders);
+  const partnerMode = isPartnerMode();
+  if (partnerMode) {
+    const keyCheck = await validateApiKey(req);
+    if (keyCheck.required && !keyCheck.valid) {
+      return jsonResponse({ error: keyCheck.error }, 401, corsHeaders);
+    }
   }
 
   const rateLimitResponse = await checkRateLimit(req, corsHeaders);
@@ -151,7 +155,7 @@ export default async function handler(req: Request): Promise<Response> {
     }
     return jsonResponse(payload, 200, {
       ...corsHeaders,
-      'Cache-Control': CACHE_CONTROL,
+      'Cache-Control': partnerMode ? 'private, no-store' : CACHE_CONTROL,
       'X-Upstream-Source': 'nrc.gov',
     });
   } catch (error) {

@@ -501,7 +501,7 @@ async function loadEventHandlerBundle(): Promise<{
     ['@/services/widget-store', 'export function deleteWidget(){} export function getWidget(){ return null; } export function saveWidget(){} export function isProUser(){ return globalThis.__missionIsProUser === true; } export function isProTierResolved(){ return globalThis.__missionIsProTierResolved === true; }'],
     ['@/services/panel-gating', 'export const PanelGateReason = { NONE: "none", ANONYMOUS: "anonymous", FREE_TIER: "free_tier", PAYMENT_ON_HOLD: "payment_on_hold", RENEWAL_PENDING: "renewal_pending", RENEWAL_FAILED: "renewal_failed", LAPSED: "lapsed" }; export function hasPremiumAccess(){ return globalThis.__missionHasPremium === true; } export function resolveGateAction(){ return () => {}; }'],
     ['@/services/mcp-store', 'export function deleteMcpPanel(){} export function getMcpPanel(){ return null; } export function saveMcpPanel(){}'],
-    ['@/services/runtime', 'export function isDesktopRuntime(){ return false; }'],
+    ['@/services/runtime', 'export function isDesktopRuntime(){ return false; } export function toApiUrl(p){ return p; }'],
     ['@/services/tauri-bridge', 'export async function invokeTauri(){ return null; }'],
     ['@/services/gps-interference', 'export function getCachedGpsInterference(){ return null; }'],
     ['@/services/ml-worker', 'export const mlWorker = {};'],
@@ -745,31 +745,29 @@ describe('applyMissionPresetToState', () => {
     assert.equal(applied.preset.timeRange, '7d');
     assert.equal(applied.panelSettings.map?.enabled, true);
     assert.deepEqual(applied.panelOrder, [
+      'nuclear-hazards',
       'nuclear-reactor-status',
       'nuclear-events',
-      'nuclear-hazards',
-      'nuclear-facilities',
       'nuclear-regulatory-portal',
-      'nuclear-buildout',
-      'radiation-watch',
-      'satellite-fires',
-      'climate',
+      'nuclear-facilities',
+      'nuclear-regulatory',
       'nuclear-headlines',
+      'nuclear-buildout',
     ]);
     for (const key of applied.panelOrder) {
       assert.equal(applied.panelSettings[key]?.enabled, true, `${key} should be enabled`);
     }
     // Native panels outside the mission stay off rather than leaking through.
-    assert.equal(applied.panelSettings['nuclear-regulatory']?.enabled, false);
+    assert.equal(applied.panelSettings['nuclear-industry']?.enabled, false);
     assert.equal(applied.panelSettings.commodities?.enabled, false);
     assert.equal(applied.panelSettings['cw-market-note']?.enabled, true);
     assert.equal(applied.panelSettings['mcp-risk-feed']?.enabled, false);
     assert.equal(applied.mapLayers.usNuclearFacilities, true);
-    assert.equal(applied.mapLayers.radiationWatch, true);
+    assert.equal(applied.mapLayers.radiationWatch, false);
     assert.equal(applied.mapLayers.natural, true);
     assert.equal(applied.mapLayers.weather, true);
-    assert.equal(applied.mapLayers.fires, true);
-    assert.equal(applied.mapLayers.outages, true);
+    assert.equal(applied.mapLayers.fires, false);
+    assert.equal(applied.mapLayers.outages, false);
     assert.equal(applied.mapLayers.nuclear, false);
     assert.equal(applied.mapLayers.climate, false);
     assert.equal(localStorage.getItem(MARKET_WATCHLIST_STORAGE_KEY), originalWatchlist);
@@ -777,6 +775,7 @@ describe('applyMissionPresetToState', () => {
     const reset = resetMissionPresetState(applied.panelSettings, NUCLEAR_DEFAULT_MAP_LAYERS, 'nuclear');
     assert.deepEqual(reset.panelOrder, VARIANT_DEFAULTS.nuclear.filter((key) => key !== 'map'));
     assert.equal(reset.panelSettings['nuclear-regulatory']?.enabled, true);
+    assert.equal(reset.panelSettings.commodities?.enabled, false);
     assert.equal(localStorage.getItem(MARKET_WATCHLIST_STORAGE_KEY), originalWatchlist);
   });
 
@@ -833,16 +832,16 @@ describe('applyMissionPresetToState', () => {
     }
 
     const nuclearApplied = applyMissionPresetToState(
-      'nuclear-hub',
+      'nrc-operations',
       makePanelSettings('nuclear'),
       NUCLEAR_DEFAULT_MAP_LAYERS,
       'nuclear',
     );
     assert.deepEqual(nuclearApplied.panelOrder.slice(0, 4), [
-      'nuclear-reactor-status',
-      'nuclear-events',
       'nuclear-hazards',
-      'nuclear-facilities',
+      'nuclear-events',
+      'nuclear-reactor-status',
+      'grid-alerts',
     ]);
     assert.notDeepEqual(
       enabledWorkspacePanelKeys(nuclearApplied.panelSettings),
@@ -927,7 +926,7 @@ describe('mission preset renderer filtering', () => {
 
     const globe = filterMissionLayersForRenderer(applied.mapLayers, 'globe', NUCLEAR_DEFAULT_MAP_LAYERS);
     assert.equal(globe.usNuclearFacilities, false);
-    assert.equal(globe.radiationWatch, true);
+    assert.equal(globe.natural, true);
     assert.equal(globe.weather, true);
 
     const svg = filterMissionLayersForRenderer(applied.mapLayers, 'svg', NUCLEAR_DEFAULT_MAP_LAYERS);
@@ -1297,7 +1296,7 @@ describe('mission preset shell integration', () => {
     const baselineWorkspace = defaultWorkspacePanelKeys('nuclear');
     const baselineLayers = activeLayers(NUCLEAR_DEFAULT_MAP_LAYERS);
     // Start from a layer state the mission changes in both directions.
-    ctx.mapLayers = { ...NUCLEAR_DEFAULT_MAP_LAYERS, fires: false, climate: true };
+    ctx.mapLayers = { ...NUCLEAR_DEFAULT_MAP_LAYERS, weather: false, climate: true };
 
     (globalThis as { __missionAnalytics?: unknown[] }).__missionAnalytics = [];
     manager.applyMissionPreset('nuclear-hub');
@@ -1313,11 +1312,11 @@ describe('mission preset shell integration', () => {
 
     assert.equal(ctx.panelSettings['nuclear-reactor-status']?.enabled, true);
     assert.equal(ctx.panelSettings['nuclear-headlines']?.enabled, true);
-    assert.equal(ctx.panelSettings['nuclear-regulatory']?.enabled, false);
-    assert.deepEqual(callbacks.appliedOrders[0]?.slice(0, 3), ['nuclear-reactor-status', 'nuclear-events', 'nuclear-hazards']);
+    assert.equal(ctx.panelSettings['nuclear-industry']?.enabled, false);
+    assert.deepEqual(callbacks.appliedOrders[0]?.slice(0, 3), ['nuclear-hazards', 'nuclear-reactor-status', 'nuclear-events']);
     assert.equal(localStorage.getItem(MISSION_PRESET_STORAGE_KEY), 'nuclear-hub');
     assert.deepEqual(readJsonStorage<string[]>('panel-order'), callbacks.appliedOrders[0]);
-    assert.equal(readJsonStorage<MapLayers>('worldmonitor-layers').fires, true);
+    assert.equal(readJsonStorage<MapLayers>('worldmonitor-layers').weather, true);
     assert.equal(readJsonStorage<MapLayers>('worldmonitor-layers').climate, false);
     assert.deepEqual(ctx.map.calls.setView.at(-1), { view: 'america', zoom: 3.2 });
     assert.equal(ctx.map.calls.setTimeRange.at(-1), '7d');
@@ -1325,11 +1324,11 @@ describe('mission preset shell integration', () => {
       callbacks.applyPanelSettingsCalls >= 1,
       'a preset that flips panels must push them onto the live dashboard, not just persist them (#6379)',
     );
-    assert.ok(callbacks.loadDataForLayer.includes('fires'), 'newly enabled layers should load data');
+    assert.ok(callbacks.loadDataForLayer.includes('weather'), 'newly enabled layers should load data');
     assert.equal(callbacks.loadDataForLayer.includes('climate'), false, 'disabled layers must not load');
     const analytics = (globalThis as { __missionAnalytics?: Array<{ name: string; args: unknown[] }> }).__missionAnalytics ?? [];
     assert.ok(
-      analytics.some((entry) => entry.name === 'trackMapLayerToggle' && entry.args[0] === 'fires' && entry.args[1] === true),
+      analytics.some((entry) => entry.name === 'trackMapLayerToggle' && entry.args[0] === 'weather' && entry.args[1] === true),
       'programmatic layer analytics should be emitted for apply transitions',
     );
     assert.ok(
@@ -1339,7 +1338,7 @@ describe('mission preset shell integration', () => {
     const freshness = (globalThis as { __missionFreshness?: Array<[string, boolean]> }).__missionFreshness ?? [];
     assert.ok(freshness.some(([source, enabled]) => source === 'climate' && enabled === false),
       'disabling a layer must turn its freshness source off');
-    assert.equal(latestUrl().searchParams.get('layers')?.split(',').includes('fires'), true);
+    assert.equal(latestUrl().searchParams.get('layers')?.split(',').includes('weather'), true);
     assert.ok(callbacks.loadAllDataCalls >= 1, 'apply schedules a data refresh');
 
     manager.resetMissionPreset();
@@ -1362,15 +1361,15 @@ describe('mission preset shell integration', () => {
     const { ctx, callbacks, manager } = createMissionHarness({
       map: makeMapSpy({ isGlobe: true }),
     });
-    ctx.mapLayers = { ...NUCLEAR_DEFAULT_MAP_LAYERS, usNuclearFacilities: false, fires: false };
+    ctx.mapLayers = { ...NUCLEAR_DEFAULT_MAP_LAYERS, usNuclearFacilities: false, weather: false };
 
     manager.applyMissionPreset('nuclear-hub');
     await waitForMissionTimers();
 
     assert.equal(ctx.mapLayers.usNuclearFacilities, false);
     assert.equal(readJsonStorage<MapLayers>('worldmonitor-layers').usNuclearFacilities, false);
-    assert.equal(ctx.mapLayers.fires, true);
-    assert.ok(callbacks.loadDataForLayer.includes('fires'));
+    assert.equal(ctx.mapLayers.weather, true);
+    assert.ok(callbacks.loadDataForLayer.includes('weather'));
     assert.equal(callbacks.loadDataForLayer.includes('usNuclearFacilities'), false);
   });
 
@@ -1444,7 +1443,7 @@ describe('mission preset shell integration', () => {
 
     assert.equal(ctx.panelSettings['nuclear-reactor-status']?.enabled, true);
     assert.deepEqual(callbacks.appliedOrders[0]?.slice(0, 4), [
-      'nuclear-reactor-status', 'nuclear-events', 'nuclear-hazards', 'nuclear-facilities',
+      'nuclear-hazards', 'nuclear-reactor-status', 'nuclear-events', 'nuclear-regulatory-portal',
     ]);
     assert.equal(localStorage.getItem(MISSION_PRESET_STORAGE_KEY), null);
 

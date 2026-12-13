@@ -1,5 +1,6 @@
 import { getCorsHeaders, isDisallowedOrigin } from './_cors.js';
 import { validateApiKey } from './_api-key.js';
+import { isPartnerMode } from './_partner-access.js';
 import { checkRateLimit } from './_rate-limit.js';
 import { jsonResponse } from './_json-response.js';
 import { captureSilentError } from './_sentry-edge.js';
@@ -38,9 +39,12 @@ export default async function handler(req) {
     return jsonResponse({ error: 'Method not allowed' }, 405, corsHeaders);
   }
 
-  const keyCheck = await validateApiKey(req);
-  if (keyCheck.required && !keyCheck.valid) {
-    return jsonResponse({ error: keyCheck.error }, 401, corsHeaders);
+  const partnerMode = isPartnerMode();
+  if (partnerMode) {
+    const keyCheck = await validateApiKey(req);
+    if (keyCheck.required && !keyCheck.valid) {
+      return jsonResponse({ error: keyCheck.error }, 401, corsHeaders);
+    }
   }
 
   const rateLimitResponse = await checkRateLimit(req, corsHeaders);
@@ -84,7 +88,7 @@ export default async function handler(req) {
         'Content-Type': 'text/plain; charset=utf-8',
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "sandbox; default-src 'none'",
-        'Cache-Control': CACHE_CONTROL,
+        'Cache-Control': partnerMode ? 'private, no-store' : CACHE_CONTROL,
         'X-Upstream-Source': 'nrc.gov',
         ...corsHeaders,
       },

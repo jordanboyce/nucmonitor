@@ -472,7 +472,26 @@ export class NrcRegulatoryPortalPanel extends Panel {
         return `<button type="button" class="nrs-filter nrp-reg-filter${this.regFilter === key ? ' active' : ''}" data-filter="${key}">${escapeHtml(label)} <span class="nrs-filter-count">${count}</span></button>`;
       }).join('');
 
+      const liveDocsCount = docs.filter((d) => !d.sample).length;
+      const provBadge = this.loading
+        ? '<span class="nuc-prov-pill nuc-prov-pending">◌ LOADING · federalregister.gov</span>'
+        : this.failed && docs.length === 0
+          ? '<span class="nuc-prov-pill nuc-prov-empty">○ UPSTREAM UNAVAILABLE</span>'
+          : this.data?.sampleCount && liveDocsCount === 0
+            ? '<span class="nuc-prov-pill nuc-prov-sample">◆ SAMPLE FALLBACK</span>'
+            : this.data?.sampleCount
+              ? '<span class="nuc-prov-pill nuc-prov-sample">● LIVE FR + SAMPLE</span>'
+              : '<span class="nuc-prov-pill nuc-prov-live">● LIVE · federalregister.gov</span>';
+      const synced = this.data?.fetchedAt
+        ? `synced ${this.data.fetchedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+        : 'Federal Register API v1';
+
       bodyHtml = `
+        <div class="nuc-prov-bar">
+          ${provBadge}
+          <span class="nuc-prov-meta">${escapeHtml(synced)}</span>
+          <button type="button" class="nuc-prov-refresh nrp-retry" title="Refresh NRC Federal Register filings">↻ Refresh</button>
+        </div>
         <div class="nrs-summary">
           <div class="nrs-card"><span class="nrs-card-label">Recent filings</span><span class="nrs-card-value">${docs.length}</span></div>
           <div class="nrs-card nrs-card-full"><span class="nrs-card-label">Open comments</span><span class="nrs-card-value">${openComments.length}</span></div>

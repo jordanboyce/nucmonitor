@@ -1,3 +1,4 @@
+import { SHARED_READ_CREDENTIALS } from '@/config/access-mode';
 import { createCircuitBreaker } from '@/utils/circuit-breaker';
 import { toApiUrl } from '@/services/runtime';
 import { matchNrcUnitName, type UsNuclearFacility } from '@/config/us-nuclear-facilities';
@@ -89,6 +90,7 @@ function enrich(payload: Payload): NrcSafetyReportsResult {
 export async function fetchNrcSafetyReports(): Promise<NrcSafetyReportsResult | null> {
   const payload = await breaker.execute(async () => {
     const resp = await fetch(toApiUrl('/api/nrc-safety-reports'), {
+      credentials: SHARED_READ_CREDENTIALS,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!resp.ok) throw new Error(`NRC safety reports fetch failed: ${resp.status}`);

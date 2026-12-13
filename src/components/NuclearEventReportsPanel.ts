@@ -30,9 +30,10 @@ import {
   type NrcSafetyReportsResult,
 } from '@/services/nrc-safety-reports';
 
-const PART21_ROWS = 6;
-const PN_ROWS = 4;
+const PART21_ROWS = 15;
+const PN_ROWS = 12;
 
+type EventCollectionTab = 'enr' | 'part21' | 'pn';
 type CategoryFilter = 'all' | 'power-reactor' | 'fuel-cycle' | 'non-power-reactor' | 'materials';
 type ClassFilter = 'all' | 'declared';
 
@@ -83,6 +84,7 @@ export class NuclearEventReportsPanel extends Panel {
   /** Part 21 defect reports and Preliminary Notifications; loaded beside the ENRs, rendered below them. */
   private safety: NrcSafetyReportsResult | null = null;
   private safetyFailed = false;
+  private collectionTab: EventCollectionTab = 'enr';
   private category: CategoryFilter = 'all';
   private classFilter: ClassFilter = 'all';
   private scramsOnly = false;
@@ -113,6 +115,17 @@ export class NuclearEventReportsPanel extends Panel {
 
     this.content.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
+      const tabBtn = target.closest<HTMLElement>('[data-ner-tab]');
+      if (tabBtn?.dataset.nerTab) {
+        this.collectionTab = tabBtn.dataset.nerTab as EventCollectionTab;
+        this.render();
+        return;
+      }
+      const refreshBtn = target.closest<HTMLElement>('[data-ner-action="refresh"]');
+      if (refreshBtn) {
+        void this.fetchData();
+        return;
+      }
       const chip = target.closest<HTMLElement>('.ner-cat');
       if (chip?.dataset.category) {
         this.category = chip.dataset.category as CategoryFilter;
@@ -210,42 +223,52 @@ export class NuclearEventReportsPanel extends Panel {
     if (this.data) this.render();
   }
 
-  private renderSafetyReports(): string {
+  private renderPart21Tab(): string {
     const safety = this.safety;
     if (!safety) {
-      return `<div class="ner-more">
-        <div class="ner-more-head"><span class="ner-more-title">Part 21 defect reports &amp; Preliminary Notifications</span>
-        <span class="nrs-unit-meta">${this.safetyFailed ? 'Unavailable right now' : 'Loading…'} · <a href="${NRC_PART21_INDEX}" target="_blank" rel="noopener">Part 21</a> · <a href="${NRC_PRELIMINARY_NOTIFICATIONS_INDEX}" target="_blank" rel="noopener">PNs</a></span></div>
-      </div>`;
+      return `<div class="panel-empty">${this.safetyFailed ? 'Part 21 reports could not be loaded right now.' : 'Loading 10 CFR Part 21 defect reports…'} <a href="${NRC_PART21_INDEX}" target="_blank" rel="noopener">Open on nrc.gov ↗</a></div>`;
     }
+    const q = this.query;
     const mine = (facilityId: string | undefined) => Boolean(facilityId && this.watched.has(facilityId));
-    const part21 = safety.part21.filter((r) => !this.mySitesOnly || mine(r.facilityMatch?.id)).slice(0, PART21_ROWS);
-    const pns = safety.preliminaryNotifications.filter((p) => !this.mySitesOnly || mine(p.facilityMatch?.id)).slice(0, PN_ROWS);
+    const part21 = safety.part21
+      .filter((r) => !this.mySitesOnly || mine(r.facilityMatch?.id))
+      .filter((r) => !q || `${r.logNumber} ${r.notifier} ${r.description} ${r.accession ?? ''} ${r.facilityMatch?.name ?? ''}`.toLowerCase().includes(q))
+      .slice(0, PART21_ROWS);
     const siteTag = (facility: { id: string; name: string } | undefined) =>
       facility ? `<span class="ner-flag${this.watched.has(facility.id) ? ' ner-flag-watched' : ''}">${this.watched.has(facility.id) ? '★ ' : ''}${escapeHtml(facility.name)}</span>` : '';
-    const part21Rows = part21.map((r) => `
+    if (!part21.length) {
+      return `<div class="panel-empty">${escapeHtml(this.mySitesOnly ? 'No Part 21 reports match your watched sites.' : 'No Part 21 reports match this filter.')}</div>`;
+    }
+    const rows = part21.map((r) => `
       <tr class="nrs-row">
         <td class="ner-date">${escapeHtml(formatDate(r.reportDate))}<div class="nrs-unit-meta">${r.url ? `<a href="${escapeHtml(r.url)}" target="_blank" rel="noopener">${escapeHtml(r.logNumber)}</a>` : escapeHtml(r.logNumber)}</div></td>
         <td class="ner-main"><div class="ner-title">${escapeHtml(r.description)}</div><div class="nrs-unit-meta">${escapeHtml(r.notifier)}${r.accession ? ` · ${escapeHtml(r.accession)}` : ''} ${siteTag(r.facilityMatch)}</div></td>
       </tr>`).join('');
-    const pnRows = pns.map((p) => `
+    return `<table class="nrs-table ner-table ner-more-table"><thead><tr><th>Reported</th><th>10 CFR Part 21 defect / noncompliance notice</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  private renderPnTab(): string {
+    const safety = this.safety;
+    if (!safety) {
+      return `<div class="panel-empty">${this.safetyFailed ? 'Preliminary Notifications could not be loaded right now.' : 'Loading NRC Preliminary Notifications…'} <a href="${NRC_PRELIMINARY_NOTIFICATIONS_INDEX}" target="_blank" rel="noopener">Open on nrc.gov ↗</a></div>`;
+    }
+    const q = this.query;
+    const mine = (facilityId: string | undefined) => Boolean(facilityId && this.watched.has(facilityId));
+    const pns = safety.preliminaryNotifications
+      .filter((p) => !this.mySitesOnly || mine(p.facilityMatch?.id))
+      .filter((p) => !q || `${p.number} ${p.description} ${p.region ?? ''} ${p.facilityMatch?.name ?? ''}`.toLowerCase().includes(q))
+      .slice(0, PN_ROWS);
+    const siteTag = (facility: { id: string; name: string } | undefined) =>
+      facility ? `<span class="ner-flag${this.watched.has(facility.id) ? ' ner-flag-watched' : ''}">${this.watched.has(facility.id) ? '★ ' : ''}${escapeHtml(facility.name)}</span>` : '';
+    if (!pns.length) {
+      return `<div class="panel-empty">${escapeHtml(this.mySitesOnly ? 'No Preliminary Notifications match your watched sites.' : 'No Preliminary Notifications match this filter.')}</div>`;
+    }
+    const rows = pns.map((p) => `
       <tr class="nrs-row">
         <td class="ner-date">${escapeHtml(formatDate(p.date))}<div class="nrs-unit-meta">${p.url ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener">${escapeHtml(p.number)}</a>` : escapeHtml(p.number)}</div></td>
         <td class="ner-main"><div class="ner-title">${escapeHtml(p.description)}</div><div class="nrs-unit-meta">${p.region ? `Region ${escapeHtml(p.region)} ` : ''}${siteTag(p.facilityMatch)}</div></td>
       </tr>`).join('');
-    const empty = (what: string) => `<div class="panel-empty">${escapeHtml(this.mySitesOnly ? `No ${what} name a watched site.` : `No ${what} published yet this year.`)}</div>`;
-    return `<div class="ner-more">
-      <div class="ner-more-head">
-        <span class="ner-more-title">Part 21 defect reports</span>
-        <span class="nrs-unit-meta">10 CFR Part 21 vendor and licensee notifications · <a href="${NRC_PART21_INDEX}" target="_blank" rel="noopener">all reports</a></span>
-      </div>
-      ${part21Rows ? `<table class="nrs-table ner-table ner-more-table"><tbody>${part21Rows}</tbody></table>` : empty('Part 21 reports')}
-      <div class="ner-more-head">
-        <span class="ner-more-title">Preliminary Notifications</span>
-        <span class="nrs-unit-meta">NRC regional early notices of significant events · <a href="${NRC_PRELIMINARY_NOTIFICATIONS_INDEX}" target="_blank" rel="noopener">all PNs</a></span>
-      </div>
-      ${pnRows ? `<table class="nrs-table ner-table ner-more-table"><tbody>${pnRows}</tbody></table>` : empty('Preliminary Notifications')}
-    </div>`;
+    return `<table class="nrs-table ner-table ner-more-table"><thead><tr><th>Date</th><th>NRC Regional Preliminary Notification</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   private filtered(): NrcEventWithFacility[] {
@@ -359,7 +382,12 @@ export class NuclearEventReportsPanel extends Panel {
       this.render();
       return;
     }
-    setTrustedHtml(host, trustedHtml(this.renderEventsTableHtml(), 'NuclearEventReportsPanel list render: all dynamic values escaped'));
+    const html = this.collectionTab === 'part21'
+      ? this.renderPart21Tab()
+      : this.collectionTab === 'pn'
+        ? this.renderPnTab()
+        : this.renderEventsTableHtml();
+    setTrustedHtml(host, trustedHtml(html, 'NuclearEventReportsPanel list render: all dynamic values escaped'));
   }
 
   private render(): void {
@@ -380,30 +408,61 @@ export class NuclearEventReportsPanel extends Panel {
     const newCount = this.lastSeen > 0 ? all.filter((e) => Number(e.eventNumber) > this.lastSeen).length : 0;
 
     const { daysCovered, daysMissing, daysFailed } = this.data;
+    const part21Count = this.safety?.part21.length ?? 0;
+    const pnCount = this.safety?.preliminaryNotifications.length ?? 0;
+    const provBadge = this.data.sampleCount > 0 && daysCovered === 0
+      ? '<span class="nuc-prov-pill nuc-prov-sample">◆ SAMPLE FALLBACK</span>'
+      : this.data.sampleCount > 0
+        ? '<span class="nuc-prov-pill nuc-prov-sample">● LIVE NRC + SAMPLE</span>'
+        : '<span class="nuc-prov-pill nuc-prov-live">● LIVE · nrc.gov</span>';
+    const updatedTime = this.data.fetchedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const collectionTabs = `
+      <div class="panel-tabs ner-tabs" role="tablist" aria-label="NRC event & safety report collections">
+        <button type="button" class="panel-tab${this.collectionTab === 'enr' ? ' active' : ''}" role="tab" aria-selected="${this.collectionTab === 'enr'}" data-ner-tab="enr">Event Notifications (${all.length})</button>
+        <button type="button" class="panel-tab${this.collectionTab === 'part21' ? ' active' : ''}" role="tab" aria-selected="${this.collectionTab === 'part21'}" data-ner-tab="part21">Part 21 Defects (${part21Count})</button>
+        <button type="button" class="panel-tab${this.collectionTab === 'pn' ? ' active' : ''}" role="tab" aria-selected="${this.collectionTab === 'pn'}" data-ner-tab="pn">Preliminary Notices (${pnCount})</button>
+      </div>`;
+
+    const activeBody = this.collectionTab === 'part21'
+      ? this.renderPart21Tab()
+      : this.collectionTab === 'pn'
+        ? this.renderPnTab()
+        : this.renderEventsTableHtml();
 
     const html = `
+      <div class="nuc-prov-bar">
+        ${provBadge}
+        <span class="nuc-prov-meta">${daysCovered} daily report${daysCovered === 1 ? '' : 's'} · synced ${escapeHtml(updatedTime)}</span>
+        <button type="button" class="nuc-prov-refresh" data-ner-action="refresh" title="Refresh NRC Event Notifications, Part 21 & Preliminary Notifications">↻ Refresh</button>
+      </div>
       <div class="nrs-summary">
         <div class="nrs-card"><span class="nrs-card-label">Events (14 d)</span><span class="nrs-card-value">${all.length}</span></div>
         <div class="nrs-card"><span class="nrs-card-label">Power reactor</span><span class="nrs-card-value">${powerReactor}</span></div>
         <div class="nrs-card nrs-card-reduced"><span class="nrs-card-label">Reactor trips</span><span class="nrs-card-value">${scrams}</span></div>
         <div class="nrs-card nrs-card-off"><span class="nrs-card-label">Emergency declared</span><span class="nrs-card-value">${declared}</span></div>
         <div class="nrs-card"><span class="nrs-card-label">At my sites</span><span class="nrs-card-value">${atMySites}</span></div>
-        <div class="nrs-card"><span class="nrs-card-label">New since last visit</span><span class="nrs-card-value">${newCount}</span></div>
+        <div class="nrs-card"><span class="nrs-card-label">New since visit</span><span class="nrs-card-value">${newCount}</span></div>
       </div>
+      ${collectionTabs}
       <div class="nfd-toolbar">
-        <input type="search" class="nfd-search ner-search" placeholder="Search EN#, facility, 10 CFR (50.72), scram, EDG, narrative…" value="${escapeHtml(this.query)}" aria-label="Search NRC event notifications">
+        <input type="search" class="nfd-search ner-search" placeholder="Search EN#, facility, 10 CFR (50.72), Part 21, scram, EDG…" value="${escapeHtml(this.query)}" aria-label="Search NRC event notifications">
       </div>
+      ${this.collectionTab === 'enr' ? `
       <div class="nrs-filters">${chips}</div>
       <div class="nrs-filters ner-toolbar">
         <button type="button" class="nrs-filter${this.classFilter === 'declared' ? ' active' : ''}" data-toggle="declared" aria-pressed="${this.classFilter === 'declared'}">Unusual Event or higher</button>
         <button type="button" class="nrs-filter${this.scramsOnly ? ' active' : ''}" data-toggle="scrams" aria-pressed="${this.scramsOnly}">Reactor trips <span class="nrs-filter-count">${scrams}</span></button>
         <button type="button" class="nrs-filter${this.mySitesOnly ? ' active' : ''}" data-toggle="my-sites" aria-pressed="${this.mySitesOnly}">★ My sites <span class="nrs-filter-count">${this.watched.size}</span></button>
         <select class="ner-region" aria-label="NRC region">${regionOptions}</select>
-      </div>
-      <div class="ner-list">${this.renderEventsTableHtml()}</div>
-      ${this.renderSafetyReports()}
+      </div>` : `
+      <div class="nrs-filters ner-toolbar">
+        <button type="button" class="nrs-filter${this.mySitesOnly ? ' active' : ''}" data-toggle="my-sites" aria-pressed="${this.mySitesOnly}">★ My sites <span class="nrs-filter-count">${this.watched.size}</span></button>
+        <a class="ner-source" href="${this.collectionTab === 'part21' ? NRC_PART21_INDEX : NRC_PRELIMINARY_NOTIFICATIONS_INDEX}" target="_blank" rel="noopener">Open full ${this.collectionTab === 'part21' ? 'Part 21' : 'Preliminary Notifications'} index on nrc.gov ↗</a>
+      </div>`}
+      <div class="ner-list">${activeBody}</div>
       <div class="nrs-footer">
-        Source: <a href="${NRC_EVENT_REPORTS_INDEX}" target="_blank" rel="noopener">NRC Event Notification Reports</a>
+        Source: <a href="${NRC_EVENT_REPORTS_INDEX}" target="_blank" rel="noopener">NRC Event Notification Reports</a> · <a href="${NRC_PART21_INDEX}" target="_blank" rel="noopener">Part 21</a> · <a href="${NRC_PRELIMINARY_NOTIFICATIONS_INDEX}" target="_blank" rel="noopener">PNs</a>
         · ${daysCovered} daily report${daysCovered === 1 ? '' : 's'}${daysMissing ? `, ${daysMissing} day${daysMissing === 1 ? '' : 's'} without a report` : ''}${daysFailed ? `, ${daysFailed} failed to load` : ''}
         ${this.data.sampleCount ? ` · ${this.data.sampleCount} simulated sample event${this.data.sampleCount === 1 ? '' : 's'} shown for demonstration` : ''}
         · Informational only; confirm against the NRC record.

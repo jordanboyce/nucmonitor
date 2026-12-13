@@ -13,25 +13,27 @@ import { isEntitled } from '@/services/entitlements';
 // ============================================
 const NUCLEAR_PANELS: Record<string, PanelConfig> = {
   map: { name: 'US Nuclear Facilities Map', enabled: true, priority: 1 },
+  'nuclear-hazards': { name: 'Facility All-Hazards Watch', enabled: true, priority: 1 },
   'nuclear-reactor-status': { name: 'NRC Reactor Power Status', enabled: true, priority: 1 },
   'nuclear-events': { name: 'NRC Event Notifications', enabled: true, priority: 1 },
-  'nuclear-hazards': { name: 'Facility All-Hazards Watch', enabled: true, priority: 1 },
-  'nuclear-facilities': { name: 'US Nuclear Facility Directory', enabled: true, priority: 1 },
   'nuclear-regulatory-portal': { name: 'NRC Federal Register & Portal', enabled: true, priority: 1 },
-  'nuclear-buildout': { name: 'Advanced Nuclear Buildout', enabled: true, priority: 2 },
-  'nuclear-headlines': { name: 'Nuclear Headlines', enabled: true, priority: 1 },
+  'nuclear-facilities': { name: 'US Nuclear Facility Directory', enabled: true, priority: 1 },
   'nuclear-regulatory': { name: 'NRC, DOE & IAEA Official', enabled: true, priority: 1 },
-  'nuclear-industry': { name: 'Nuclear Industry News', enabled: true, priority: 1 },
-  'nuclear-policy': { name: 'Nuclear Policy & Security', enabled: true, priority: 2 },
-  'radiation-watch': { name: 'Radiation Watch', enabled: true, priority: 1 },
-  'grid-alerts': { name: 'Power Grid Alerts', enabled: true, priority: 2 },
-  'satellite-fires': { name: 'Satellite Fire Detections', enabled: true, priority: 2 },
-  climate: { name: 'Climate & Weather Impact', enabled: true, priority: 2 },
-  'climate-news': { name: 'Climate & Hazards News', enabled: true, priority: 2 },
-  energy: { name: 'Energy Markets News', enabled: true, priority: 2 },
-  commodities: { name: 'Energy Commodities', enabled: true, priority: 2 },
-  monitors: { name: 'My Monitors', enabled: true, priority: 3 },
-  'world-clock': { name: 'World Clock', enabled: true, priority: 3 },
+  'nuclear-headlines': { name: 'Nuclear Headlines', enabled: true, priority: 1 },
+  'nuclear-buildout': { name: 'Advanced Nuclear Buildout', enabled: true, priority: 2 },
+  // Secondary & Railway-seeded panels: available opt-in via Settings or role presets,
+  // off by default so standalone Vercel deployments load with 100% live, zero-dead-state panels.
+  'nuclear-industry': { name: 'Nuclear Industry News', enabled: false, priority: 2 },
+  'nuclear-policy': { name: 'Nuclear Policy & Security', enabled: false, priority: 2 },
+  'radiation-watch': { name: 'Radiation Watch', enabled: false, priority: 2 },
+  'grid-alerts': { name: 'Power Grid Alerts', enabled: false, priority: 2 },
+  'satellite-fires': { name: 'Satellite Fire Detections', enabled: false, priority: 2 },
+  climate: { name: 'Climate & Weather Impact', enabled: false, priority: 3 },
+  'climate-news': { name: 'Climate & Hazards News', enabled: false, priority: 3 },
+  energy: { name: 'Energy Markets News', enabled: false, priority: 3 },
+  commodities: { name: 'Energy Commodities', enabled: false, priority: 3 },
+  monitors: { name: 'My Monitors', enabled: false, priority: 3 },
+  'world-clock': { name: 'World Clock', enabled: false, priority: 3 },
 };
 
 const NUCLEAR_MAP_LAYERS: MapLayers = {
@@ -39,12 +41,12 @@ const NUCLEAR_MAP_LAYERS: MapLayers = {
   pipelines: false,
   nuclear: false,         // Global nuclear sites layer stays available but off; the US registry layer replaces it
   irradiators: false,
-  radiationWatch: true,   // EPA RadNet + Safecast anomalies
-  weather: true,          // NWS alerts — the primary all-hazards input
-  outages: true,          // Grid / internet outages near sites
+  radiationWatch: false,  // EPA RadNet + Safecast anomalies (opt-in; requires seed worker)
+  weather: true,          // Live NWS alerts — primary all-hazards input
+  outages: false,         // Grid / internet outages near sites (opt-in)
   datacenters: false,
-  natural: true,          // USGS earthquakes + EONET / NHC storms
-  fires: true,            // NASA FIRMS detections near sites
+  natural: true,          // Live USGS earthquakes + NASA EONET storms
+  fires: false,           // NASA FIRMS detections near sites (opt-in; requires seed worker)
   gridAlerts: false,      // ISO/BA grid stress markers; opt-in via the layer toggle
   climate: false,
   dayNight: false,

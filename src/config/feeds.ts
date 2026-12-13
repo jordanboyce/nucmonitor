@@ -64,28 +64,26 @@ export function getSourcePanelId(sourceName: string): string {
 // (VARIANT_FEEDS.nuclear); tests/news-feed-key-parity.test.mts keeps them aligned.
 const NUCLEAR_FEEDS: Record<string, Feed[]> = {
   'nuclear-headlines': [
-    { name: 'World Nuclear News',    url: rss('https://news.google.com/rss/search?q=site:world-nuclear-news.org+when:1d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'ANS Nuclear Newswire',  url: rss('https://news.google.com/rss/search?q=site:ans.org+nuclear+when:1d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'NRC News',              url: rss('https://news.google.com/rss/search?q=site:nrc.gov+when:2d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Reuters Nuclear',       url: rss('https://news.google.com/rss/search?q=site:reuters.com+(nuclear+OR+reactor+OR+uranium+OR+NRC)+when:1d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'AP Nuclear',            url: rss('https://news.google.com/rss/search?q=site:apnews.com+(nuclear+plant+OR+reactor+OR+"nuclear+regulatory")+when:2d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'US Nuclear Plants',     url: rss('https://news.google.com/rss/search?q=("nuclear+plant"+OR+"nuclear+power+plant"+OR+"nuclear+station")+(outage+OR+refueling+OR+restart+OR+shutdown+OR+NRC+OR+license)+when:1d&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'World Nuclear News',    url: rss('https://www.world-nuclear-news.org/rss') },
+    { name: 'POWER Magazine Nuclear', url: rss('https://www.powermag.com/category/nuclear/feed/') },
+    { name: 'ANS Nuclear Newswire',  url: rss('https://news.google.com/rss/search?q=site:ans.org+nuclear+when:2d&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'Reuters Nuclear',       url: rss('https://news.google.com/rss/search?q=site:reuters.com+(nuclear+OR+reactor+OR+uranium+OR+NRC)+when:2d&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'AP Nuclear',            url: rss('https://news.google.com/rss/search?q=site:apnews.com+(nuclear+plant+OR+reactor+OR+"nuclear+regulatory")+when:3d&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'US Nuclear Plants',     url: rss('https://news.google.com/rss/search?q=("nuclear+plant"+OR+"nuclear+power+plant"+OR+"nuclear+station")+(outage+OR+refueling+OR+restart+OR+shutdown+OR+NRC+OR+license)+when:2d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'Utility Dive Nuclear',  url: rss('https://news.google.com/rss/search?q=site:utilitydive.com+nuclear+when:3d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'POWER Magazine Nuclear', url: rss('https://news.google.com/rss/search?q=site:powermag.com+nuclear+when:3d&hl=en-US&gl=US&ceid=US:en') },
   ],
   'nuclear-regulatory': [
-    { name: 'NRC News',              url: rss('https://news.google.com/rss/search?q=site:nrc.gov+when:7d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'NRC Event Reports',     url: rss('https://news.google.com/rss/search?q=site:nrc.gov+("event+notification"+OR+"event+report"+OR+"inspection+report"+OR+"confirmatory+action")+when:7d&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'NRC Federal Register',  url: rss('https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=nuclear-regulatory-commission') },
+    { name: 'NRC News Releases',     url: rss('https://www.nrc.gov/public-involve/listserver/rss/news-releases.xml') },
+    { name: 'EIA Today in Energy',   url: rss('https://www.eia.gov/rss/todayinenergy.xml') },
     { name: 'DOE Nuclear Energy',    url: rss('https://news.google.com/rss/search?q=site:energy.gov+(nuclear+OR+reactor+OR+uranium+OR+HALEU)+when:7d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'NNSA',                  url: rss('https://news.google.com/rss/search?q=site:energy.gov/nnsa+when:7d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'DOE Environmental Management', url: rss('https://news.google.com/rss/search?q=site:energy.gov/em+when:7d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'EIA Nuclear',           url: rss('https://news.google.com/rss/search?q=site:eia.gov+nuclear+when:7d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'IAEA News',             url: rss('https://news.google.com/rss/search?q=site:iaea.org+when:3d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'EPA RadNet',            url: rss('https://news.google.com/rss/search?q=site:epa.gov+(radnet+OR+radiation+OR+radiological)+when:14d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'FEMA & Emergency Management', url: rss('https://news.google.com/rss/search?q=site:fema.gov+(nuclear+OR+radiological)+when:14d&hl=en-US&gl=US&ceid=US:en') },
   ],
   'nuclear-industry': [
-    { name: 'World Nuclear News',    url: rss('https://news.google.com/rss/search?q=site:world-nuclear-news.org+when:2d&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'World Nuclear News',    url: rss('https://www.world-nuclear-news.org/rss') },
     { name: 'ANS Nuclear Newswire',  url: rss('https://news.google.com/rss/search?q=site:ans.org+nuclear+when:3d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'NEI',                   url: rss('https://news.google.com/rss/search?q=site:nei.org+when:7d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'Exchange Monitor',      url: rss('https://news.google.com/rss/search?q=site:exchangemonitor.com+when:3d&hl=en-US&gl=US&ceid=US:en') },
@@ -95,10 +93,10 @@ const NUCLEAR_FEEDS: Record<string, Feed[]> = {
     { name: 'Nuclear & Data Centers', url: rss('https://news.google.com/rss/search?q=(nuclear+AND+("data+center"+OR+hyperscaler+OR+Microsoft+OR+Amazon+OR+Google+OR+Meta)+AND+(power+OR+reactor+OR+PPA))+when:3d&hl=en-US&gl=US&ceid=US:en') },
   ],
   'nuclear-policy': [
+    { name: 'Bulletin of Atomic Scientists', url: rss('https://thebulletin.org/feed/') },
     { name: 'Nuclear Policy',        url: rss('https://news.google.com/rss/search?q=("nuclear+energy"+OR+"nuclear+power")+(Congress+OR+Senate+OR+"White+House"+OR+"executive+order"+OR+legislation+OR+ADVANCE+Act)+when:3d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'Spent Fuel & Waste',    url: rss('https://news.google.com/rss/search?q=("spent+nuclear+fuel"+OR+"nuclear+waste"+OR+"Yucca+Mountain"+OR+"interim+storage"+OR+WIPP+OR+ISFSI)+when:7d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'Nuclear Security & Nonproliferation', url: rss('https://news.google.com/rss/search?q=(nonproliferation+OR+"nuclear+security"+OR+"nuclear+safeguards"+OR+"nuclear+material")+when:3d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'Bulletin of Atomic Scientists',    url: rss('https://news.google.com/rss/search?q=site:thebulletin.org+when:7d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'Union of Concerned Scientists', url: rss('https://news.google.com/rss/search?q=site:ucs.org+nuclear+when:14d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'State Radiation Programs', url: rss('https://news.google.com/rss/search?q=("radiation+control"+OR+"radiological+emergency"+OR+"emergency+planning+zone"+OR+"potassium+iodide")+nuclear+when:7d&hl=en-US&gl=US&ceid=US:en') },
   ],
@@ -158,12 +156,13 @@ export function getTotalFeedCount(): number {
   return listConfiguredFeedNames().length;
 }
 
-// Keywords that trigger alert status - must be specific to avoid false positives
+// Keywords that trigger alert status — nuclear operations & radiological safety specific
+// (never generic terms like "nuclear" that match every headline on a nuclear portal).
 export const ALERT_KEYWORDS = [
-  'war', 'invasion', 'military', 'nuclear', 'sanctions', 'missile',
-  'airstrike', 'drone strike', 'troops deployed', 'armed conflict', 'bombing', 'casualties',
-  'ceasefire', 'peace treaty', 'nato', 'coup', 'martial law',
-  'assassination', 'terrorist', 'terror attack', 'cyber attack', 'hostage', 'evacuation order',
+  'scram', 'reactor trip', 'unusual event', 'site area emergency', 'general emergency',
+  'loss of offsite power', 'radiological release', 'radiation leak', 'unplanned shutdown',
+  'emergency core cooling', 'evacuation order', 'confirmatory action letter',
+  'part 21 defect', 'safety-significant', 'cyber attack', 'emergency declaration',
 ];
 
 // Patterns that indicate non-alert content (lifestyle, entertainment, etc.)

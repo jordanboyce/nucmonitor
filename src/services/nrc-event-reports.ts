@@ -1,3 +1,4 @@
+import { SHARED_READ_CREDENTIALS } from '@/config/access-mode';
 import { getNuclearWatchlist, toggleNuclearWatchlist } from '@/services/nuclear-watchlist';
 import { getShowcaseScenario } from '@/services/showcase-scenario';
 import { createCircuitBreaker } from '@/utils/circuit-breaker';
@@ -153,6 +154,7 @@ export async function fetchNrcEventReports(days = 14): Promise<NrcEventReportsRe
 function fetchPayload(days: number): Promise<Payload> {
   return breaker.execute(async () => {
     const resp = await fetch(toApiUrl(`/api/nrc-event-reports?days=${encodeURIComponent(String(days))}`), {
+      credentials: SHARED_READ_CREDENTIALS,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!resp.ok) throw new Error(`NRC event reports fetch failed: ${resp.status}`);

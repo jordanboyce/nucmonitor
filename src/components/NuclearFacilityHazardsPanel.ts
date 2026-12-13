@@ -172,16 +172,47 @@ export class NuclearFacilityHazardsPanel extends Panel {
         </tr>${detail}`;
     }).join('');
 
+    const feedOrder = ['weather', 'earthquakes', 'naturalEvents', 'fires', 'radiation', 'outages'] as const;
+    const activeFeeds = feedOrder
+      .map((key) => this.snapshot.feedStatus[key])
+      .filter((f) => f && (f.key === 'weather' || f.key === 'earthquakes' || f.key === 'naturalEvents' || f.state !== 'pending'));
+    const hasSampleFeed = activeFeeds.some((f) => f.state === 'sample');
+    const liveFeedCount = activeFeeds.filter((f) => f.state === 'live').length;
+    const feedPills = activeFeeds.map((f) => {
+      const stateCls = f.state === 'sample' ? 'sample' : f.state === 'live' ? 'live' : f.state === 'empty' ? 'empty' : 'pending';
+      const dot = f.state === 'live' ? '●' : f.state === 'sample' ? '◆' : f.state === 'empty' ? '○' : '◌';
+      const countText = f.state === 'pending' ? '…' : String(f.count);
+      const title = f.state === 'sample'
+        ? `${f.label}: ${f.count} simulated showcase items`
+        : f.state === 'live'
+          ? `${f.label}: ${f.count} live records loaded`
+          : f.state === 'empty'
+            ? `${f.label}: 0 active items`
+            : `${f.label}: loading`;
+      return `<span class="nuc-feed-pill nuc-feed-${stateCls}" title="${escapeHtml(title)}">${dot} ${escapeHtml(f.label)} <b>${escapeHtml(countText)}</b></span>`;
+    }).join('');
+    const provBadge = hasSampleFeed
+      ? '<span class="nuc-prov-pill nuc-prov-sample">◆ SAMPLE SCENARIO</span>'
+      : liveFeedCount > 0
+        ? '<span class="nuc-prov-pill nuc-prov-live">● LIVE FEDERAL FEEDS</span>'
+        : '<span class="nuc-prov-pill nuc-prov-empty">○ NO ACTIVE FEED ITEMS</span>';
+
     const emptyText = this.filters.watchlistOnly && watchlist.size === 0
       ? 'Your site list is empty — star facilities to add them.'
       : this.filters.status === 'flagged'
-        ? 'No facility has a hazard signal at Watch or Warning level right now.'
+        ? (liveFeedCount > 0 || hasSampleFeed
+          ? `All ${summaries.length} US nuclear facilities are clear at Watch/Warning level across active hazard feeds right now.`
+          : 'No hazard signals detected yet — waiting on federal hazard feeds (NWS, USGS, NASA EONET).')
         : 'No facilities match these filters.';
     const body = visible.length
       ? `<table class="nfh-table"><thead><tr><th aria-label="My sites"></th><th>Facility</th><th>Status</th><th title="Signals within ${PLUME_EPZ_MILES} mi / ${INGESTION_EPZ_MILES} mi">${PLUME_EPZ_MILES} / ${INGESTION_EPZ_MILES} mi</th><th>Leading signal</th></tr></thead><tbody>${rows}</tbody></table>`
       : `<div class="panel-empty">${escapeHtml(emptyText)}</div>`;
 
     const html = `
+      <div class="nuc-prov-bar">
+        ${provBadge}
+        <span class="nuc-feed-pills">${feedPills}</span>
+      </div>
       <div class="nfh-summary">
         <div class="nfh-card nfh-card-critical"><span class="nfh-card-label">Warning</span><span class="nfh-card-value">${totals.warning}</span></div>
         <div class="nfh-card nfh-card-high"><span class="nfh-card-label">Watch</span><span class="nfh-card-value">${totals.watch}</span></div>

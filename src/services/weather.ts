@@ -2,6 +2,10 @@ import { bootstrapReadPath, SHARED_READ_CREDENTIALS } from '@/config/access-mode
 import { createCircuitBreaker, getCSSColor } from '@/utils';
 import { getHydratedData } from '@/services/bootstrap';
 import { toApiUrl } from '@/services/runtime';
+import {
+  PUBLIC_NWS_ALERTS_URL,
+  parseNwsAlertsGeoJson,
+} from '../../shared/public-federal-hazards';
 
 export interface WeatherAlert {
   id: string;
@@ -63,13 +67,18 @@ export function mapAlert(a: BootstrapAlert): WeatherAlert {
   };
 }
 
-export async function fetchWeatherAlerts(): Promise<WeatherAlert[]> {
-  return breaker.execute(async () => {
-    const hydrated = getHydratedData('weatherAlerts') as { alerts?: BootstrapAlert[] } | undefined;
-    if (hydrated?.alerts?.length) {
-      return hydrated.alerts.map(mapAlert);
-    }
+async function fetchDirectNwsAlerts(): Promise<WeatherAlert[]> {
+  const resp = await fetch(PUBLIC_NWS_ALERTS_URL, {
+    headers: { Accept: 'application/geo+json, application/json' },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!resp.ok) throw new Error(`Direct NWS alerts fetch failed: ${resp.status}`);
+  const raw = await resp.json();
+  return parseNwsAlertsGeoJson(raw);
+}
 
+async function fetchBootstrapWeatherAlerts(): Promise<WeatherAlert[] | null> {
+  try {
     // `&public=1` + credentials:'omit' is the CDN-shielded read (#5386). The
     // bare `?keys=weatherAlerts` URL still answers anonymously but is no-store,
     // because it is also the URL credentialed callers use and a cached entry
@@ -84,12 +93,28 @@ export async function fetchWeatherAlerts(): Promise<WeatherAlert[]> {
       toApiUrl(bootstrapReadPath('keys=weatherAlerts')),
       { credentials: SHARED_READ_CREDENTIALS, signal: AbortSignal.timeout(8000) },
     );
-    if (!resp.ok) throw new Error(`Bootstrap fetch failed: ${resp.status}`);
+    if (!resp.ok) return null;
     const json = await resp.json() as { data?: { weatherAlerts?: { alerts?: BootstrapAlert[] } } };
     const alerts = json.data?.weatherAlerts?.alerts;
-    if (alerts?.length) return alerts.map(mapAlert);
+    return alerts?.length ? alerts.map(mapAlert) : null;
+  } catch {
+    return null;
+  }
+}
 
-    throw new Error('No weather data in bootstrap');
+export async function fetchWeatherAlerts(): Promise<WeatherAlert[]> {
+  return breaker.execute(async () => {
+    const hydrated = getHydratedData('weatherAlerts') as { alerts?: BootstrapAlert[] } | undefined;
+    if (hydrated?.alerts?.length) {
+      return hydrated.alerts.map(mapAlert);
+    }
+
+    const fromBootstrap = await fetchBootstrapWeatherAlerts();
+    if (fromBootstrap?.length) return fromBootstrap;
+
+    // Standalone Vercel deployments without Railway/Redis fall back directly
+    // to the public CORS-enabled National Weather Service API.
+    return fetchDirectNwsAlerts();
   }, []);
 }
 

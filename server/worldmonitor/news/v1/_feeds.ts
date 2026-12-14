@@ -480,11 +480,11 @@ export const VARIANT_FEEDS: Record<string, Record<string, ServerFeed[]>> = {
     ],
     'nuclear-regulatory': [
       { name: 'NRC Federal Register', url: 'https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=nuclear-regulatory-commission' },
-      { name: 'NRC News Releases', url: 'https://www.nrc.gov/public-involve/listserver/rss/news-releases.xml' },
+      { name: 'NRC News Releases', url: gn('site:nrc.gov (news OR press OR release OR inspection OR license) when:14d') },
       { name: 'EIA Today in Energy', url: 'https://www.eia.gov/rss/todayinenergy.xml' },
       { name: 'DOE Nuclear Energy', url: gn('site:energy.gov (nuclear OR reactor OR uranium OR HALEU) when:7d') },
       { name: 'NNSA', url: gn('site:energy.gov/nnsa when:7d') },
-      { name: 'IAEA News', url: gn('site:iaea.org when:3d') },
+      { name: 'IAEA News', url: 'https://www.iaea.org/feeds/topnews' },
       { name: 'EPA RadNet', url: gn('site:epa.gov (radnet OR radiation OR radiological) when:14d') },
       { name: 'FEMA & Emergency Management', url: gn('site:fema.gov (nuclear OR radiological) when:14d') },
     ],

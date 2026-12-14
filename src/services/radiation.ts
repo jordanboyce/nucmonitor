@@ -3,6 +3,7 @@ import { getRpcBaseUrl } from '@/services/rpc-client';
 import { getHydratedData } from '@/services/bootstrap';
 import type { RadiationConfidence as ProtoRadiationConfidence, RadiationFreshness as ProtoRadiationFreshness, RadiationObservation as ProtoRadiationObservation, RadiationSeverity as ProtoRadiationSeverity, RadiationSource as ProtoRadiationSource, ListRadiationObservationsResponse } from '@/generated/client/worldmonitor/radiation/v1/service_client';
 import { RadiationServiceClient } from '@/services/generated-rpc-clients';
+import { PUBLIC_SAFECAST_US_URL, parseSafecastMeasurementsJson } from '../../shared/public-federal-hazards';
 
 export type RadiationFreshness = 'live' | 'recent' | 'historical';
 export type RadiationSeverity = 'normal' | 'elevated' | 'spike';
@@ -114,6 +115,54 @@ function toObservation(raw: ProtoRadiationObservation): RadiationObservation {
   };
 }
 
+async function fetchDirectSafecastFallback(): Promise<RadiationWatchResult> {
+  const resp = await fetch(PUBLIC_SAFECAST_US_URL, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!resp.ok) return emptyResult;
+  const parsed = parseSafecastMeasurementsJson(await resp.json());
+  if (!parsed.length) return emptyResult;
+  const observations: RadiationObservation[] = parsed.map((o) => ({
+    id: o.id,
+    source: 'Safecast',
+    contributingSources: ['Safecast'],
+    location: o.location,
+    country: 'US',
+    lat: o.lat,
+    lon: o.lon,
+    value: o.valueNsvH,
+    unit: 'nSv/h',
+    observedAt: o.observedAt,
+    freshness: Date.now() - o.observedAt.getTime() < 24 * 3600_000 ? 'live' : 'recent',
+    baselineValue: 100,
+    delta: o.valueNsvH - 100,
+    zScore: Number(((o.valueNsvH - 100) / 50).toFixed(2)),
+    severity: o.severity,
+    confidence: 'medium',
+    corroborated: false,
+    conflictingSources: false,
+    convertedFromCpm: o.convertedFromCpm,
+    sourceCount: 1,
+  }));
+  const elevatedCount = observations.filter((o) => o.severity === 'elevated').length;
+  const spikeCount = observations.filter((o) => o.severity === 'spike').length;
+  return {
+    fetchedAt: new Date(),
+    observations,
+    coverage: { epa: 0, safecast: observations.length },
+    summary: {
+      anomalyCount: elevatedCount + spikeCount,
+      elevatedCount,
+      spikeCount,
+      corroboratedCount: 0,
+      lowConfidenceCount: 0,
+      conflictingCount: 0,
+      convertedFromCpmCount: observations.filter((o) => o.convertedFromCpm).length,
+    },
+  };
+}
+
 export async function fetchRadiationWatch(): Promise<RadiationWatchResult> {
   const hydrated = getHydratedData('radiationWatch') as ListRadiationObservationsResponse | undefined;
   if (hydrated?.observations?.length) {
@@ -126,14 +175,23 @@ export async function fetchRadiationWatch(): Promise<RadiationWatchResult> {
   }
 
   const result = await breaker.execute(async () => {
-    const response = await client.listRadiationObservations({
-      maxItems: 18,
-    }, {
-      signal: AbortSignal.timeout(20_000),
-    });
-    const liveResult = toResult(response);
-    latestRadiationWatchResult = liveResult;
-    return liveResult;
+    try {
+      const response = await client.listRadiationObservations({
+        maxItems: 18,
+      }, {
+        signal: AbortSignal.timeout(20_000),
+      });
+      const liveResult = toResult(response);
+      if (liveResult.observations.length > 0) {
+        latestRadiationWatchResult = liveResult;
+        return liveResult;
+      }
+    } catch {
+      /* fall through to zero-key public Safecast US fallback */
+    }
+    const direct = await fetchDirectSafecastFallback();
+    latestRadiationWatchResult = direct;
+    return direct;
   }, emptyResult, { shouldCache: (r) => r.observations.length > 0 });
   latestRadiationWatchResult = result;
   return result;

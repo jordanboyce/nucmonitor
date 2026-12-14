@@ -74,11 +74,11 @@ const NUCLEAR_FEEDS: Record<string, Feed[]> = {
   ],
   'nuclear-regulatory': [
     { name: 'NRC Federal Register',  url: rss('https://www.federalregister.gov/api/v1/documents.rss?conditions%5Bagencies%5D%5B%5D=nuclear-regulatory-commission') },
-    { name: 'NRC News Releases',     url: rss('https://www.nrc.gov/public-involve/listserver/rss/news-releases.xml') },
+    { name: 'NRC News Releases',     url: rss('https://news.google.com/rss/search?q=site:nrc.gov+(news+OR+press+OR+release+OR+inspection+OR+license)+when:14d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'EIA Today in Energy',   url: rss('https://www.eia.gov/rss/todayinenergy.xml') },
     { name: 'DOE Nuclear Energy',    url: rss('https://news.google.com/rss/search?q=site:energy.gov+(nuclear+OR+reactor+OR+uranium+OR+HALEU)+when:7d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'NNSA',                  url: rss('https://news.google.com/rss/search?q=site:energy.gov/nnsa+when:7d&hl=en-US&gl=US&ceid=US:en') },
-    { name: 'IAEA News',             url: rss('https://news.google.com/rss/search?q=site:iaea.org+when:3d&hl=en-US&gl=US&ceid=US:en') },
+    { name: 'IAEA News',             url: rss('https://www.iaea.org/feeds/topnews') },
     { name: 'EPA RadNet',            url: rss('https://news.google.com/rss/search?q=site:epa.gov+(radnet+OR+radiation+OR+radiological)+when:14d&hl=en-US&gl=US&ceid=US:en') },
     { name: 'FEMA & Emergency Management', url: rss('https://news.google.com/rss/search?q=site:fema.gov+(nuclear+OR+radiological)+when:14d&hl=en-US&gl=US&ceid=US:en') },
   ],

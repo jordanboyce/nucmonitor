@@ -10,6 +10,13 @@
 
 import { createCircuitBreaker } from '@/utils';
 import { ensureHydrated } from '@/services/bootstrap';
+import { getByokApiKey } from '@/services/byok-keys';
+import {
+  PUBLIC_SWPC_KP_URL,
+  PUBLIC_SWPC_SCALES_URL,
+  parseEia930NuclearJson,
+  parseSwpcSpaceWeather,
+} from '../../shared/public-federal-hazards';
 
 export type GridStatusLevel = 'normal' | 'watch' | 'advisory' | 'conservative' | 'eea1' | 'eea2' | 'eea3' | 'unknown';
 export type GridImpactBand = 'low' | 'watch' | 'elevated' | 'critical';
@@ -171,12 +178,188 @@ export function toGridAlertsEnvelope(raw: unknown): GridAlertsEnvelope {
   };
 }
 
-/** Fetch the envelope through the credential-less on-demand bootstrap URL. */
+const STANDALONE_GRID_REGIONS: Array<{
+  id: string;
+  name: string;
+  eiaCode: string;
+  interconnection: 'eastern' | 'western' | 'ercot';
+  states: string[];
+  centroid: [number, number];
+  gicExposure: 'high' | 'moderate' | 'low';
+}> = [
+  { id: 'pjm', name: 'PJM Interconnection', eiaCode: 'PJM', interconnection: 'eastern', states: ['PA', 'NJ', 'MD', 'VA', 'OH', 'IL', 'MI'], centroid: [-78.5, 40.0], gicExposure: 'high' },
+  { id: 'miso', name: 'MISO (Midcontinent ISO)', eiaCode: 'MISO', interconnection: 'eastern', states: ['LA', 'MS', 'AR', 'MO', 'IA', 'MN', 'WI', 'MI', 'IL', 'IN'], centroid: [-90.5, 39.0], gicExposure: 'moderate' },
+  { id: 'nyiso', name: 'NYISO (New York)', eiaCode: 'NYIS', interconnection: 'eastern', states: ['NY'], centroid: [-75.5, 43.0], gicExposure: 'high' },
+  { id: 'isone', name: 'ISO New England', eiaCode: 'ISNE', interconnection: 'eastern', states: ['CT', 'NH', 'MA'], centroid: [-72.0, 42.5], gicExposure: 'high' },
+  { id: 'ercot', name: 'ERCOT (Texas)', eiaCode: 'ERCO', interconnection: 'ercot', states: ['TX'], centroid: [-98.5, 31.2], gicExposure: 'low' },
+  { id: 'caiso', name: 'CAISO (California)', eiaCode: 'CISO', interconnection: 'western', states: ['CA'], centroid: [-120.0, 36.5], gicExposure: 'low' },
+  { id: 'spp', name: 'Southwest Power Pool', eiaCode: 'SWPP', interconnection: 'eastern', states: ['KS', 'NE', 'OK'], centroid: [-98.0, 37.5], gicExposure: 'moderate' },
+];
+
+async function buildStandaloneGridAlerts(): Promise<GridAlertsEnvelope> {
+  const nowIso = new Date().toISOString();
+  const sources: GridSourceStatus[] = [];
+
+  // 1. Zero-key NOAA SWPC geomagnetic state
+  let swpc = parseSwpcSpaceWeather(null, null);
+  const swpcStart = Date.now();
+  try {
+    const [scalesRes, kpRes] = await Promise.allSettled([
+      fetch(PUBLIC_SWPC_SCALES_URL, { signal: AbortSignal.timeout(8_000) }).then((r) => (r.ok ? r.json() : null)),
+      fetch(PUBLIC_SWPC_KP_URL, { signal: AbortSignal.timeout(8_000) }).then((r) => (r.ok ? r.json() : null)),
+    ]);
+    swpc = parseSwpcSpaceWeather(
+      scalesRes.status === 'fulfilled' ? scalesRes.value : null,
+      kpRes.status === 'fulfilled' ? kpRes.value : null,
+    );
+    sources.push({
+      id: 'noaa-swpc',
+      label: 'NOAA SWPC Geomagnetic',
+      url: 'https://www.swpc.noaa.gov/',
+      ok: true,
+      fetchedAt: nowIso,
+      latencyMs: Math.max(1, Date.now() - swpcStart),
+      g: swpc.gNow,
+    });
+  } catch {
+    sources.push({ id: 'noaa-swpc', label: 'NOAA SWPC Geomagnetic', url: 'https://www.swpc.noaa.gov/', ok: false, fetchedAt: nowIso, latencyMs: 0 });
+  }
+
+  // 2. Optional BYOK EIA-930 live hourly nuclear generation
+  const eiaKey = getByokApiKey('eia');
+  let eiaSnapshot: ReturnType<typeof parseEia930NuclearJson> = null;
+  if (eiaKey) {
+    const eiaStart = Date.now();
+    try {
+      const url = `https://api.eia.gov/v2/electricity/rto/fuel-type-data/data/?api_key=${encodeURIComponent(eiaKey)}&frequency=hourly&data[0]=value&facets[fueltype][]=NUC&sort[0][column]=period&sort[0][direction]=desc&length=30`;
+      const resp = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      if (resp.ok) {
+        eiaSnapshot = parseEia930NuclearJson(await resp.json());
+        sources.push({
+          id: 'eia-930-byok',
+          label: 'EIA-930 Nuclear (BYOK)',
+          url: 'https://www.eia.gov/electricity/gridmonitor/',
+          ok: Boolean(eiaSnapshot),
+          fetchedAt: nowIso,
+          latencyMs: Math.max(1, Date.now() - eiaStart),
+          records: eiaSnapshot?.byRespondent.length ?? 0,
+        });
+      }
+    } catch {
+      sources.push({ id: 'eia-930-byok', label: 'EIA-930 Nuclear (BYOK)', url: 'https://www.eia.gov/electricity/gridmonitor/', ok: false, fetchedAt: nowIso, latencyMs: 0 });
+    }
+  }
+
+  const eiaByCode = new Map((eiaSnapshot?.byRespondent ?? []).map((r) => [r.respondent, r.mw]));
+  const regions: GridRegion[] = STANDALONE_GRID_REGIONS.map((cfg) => {
+    const nucMw = eiaByCode.get(cfg.eiaCode) ?? null;
+    const gScore = swpc.gNow >= 3 && cfg.gicExposure === 'high' ? 65 : swpc.gNow >= 2 && cfg.gicExposure !== 'low' ? 35 : 8;
+    const band: GridImpactBand = gScore >= 60 ? 'elevated' : gScore >= 30 ? 'watch' : 'low';
+    const drivers: string[] = [];
+    if (swpc.gNow > 0) drivers.push(`NOAA G${swpc.gNow} geomagnetic (${cfg.gicExposure} GIC exposure)`);
+    if (nucMw !== null) drivers.push(`EIA-930 nuclear output ${Math.round(nucMw).toLocaleString()} MW`);
+    return {
+      id: cfg.id,
+      name: cfg.name,
+      kind: 'iso',
+      operator: cfg.name,
+      interconnection: cfg.interconnection,
+      states: cfg.states,
+      centroid: cfg.centroid,
+      status: swpc.gNow >= 3 ? 'watch' : 'normal',
+      statusText: nucMw !== null
+        ? `Nuclear gen ${Math.round(nucMw).toLocaleString()} MW (${eiaSnapshot?.period ?? 'latest'})`
+        : 'Standalone SWPC telemetry (add free EIA key in Settings → AI & Keys for live MW)',
+      statusUpdatedAt: nowIso,
+      metrics: {
+        demandMw: null,
+        demandAt: eiaSnapshot?.period ?? null,
+        forecastMw: null,
+        peakForecastMw: null,
+        capacityMw: null,
+        netGenerationMw: nucMw,
+        interchangeMw: null,
+        prcMw: null,
+        reservePct: null,
+        demandVsForecastPct: null,
+        demandHistory: [],
+      },
+      hazards: { alertCount: 0, categories: {}, topEvent: null },
+      space: { gicExposure: cfg.gicExposure, gNow: swpc.gNow },
+      impact: { score: gScore, band, drivers },
+      dataSources: eiaSnapshot ? ['NOAA SWPC', 'EIA-930 (BYOK)'] : ['NOAA SWPC'],
+    };
+  });
+
+  const alerts: GridAlert[] = [];
+  if (swpc.gNow >= 1) {
+    alerts.push({
+      id: `swpc-g${swpc.gNow}-${nowIso.slice(0, 13)}`,
+      source: 'NOAA SWPC',
+      kind: 'space',
+      level: swpc.gNow >= 4 ? 'emergency' : swpc.gNow >= 2 ? 'warning' : 'advisory',
+      title: `Geomagnetic Storm G${swpc.gNow} (${swpc.gText})${swpc.kp !== null ? ` · Kp ${swpc.kp.toFixed(1)}` : ''}`,
+      detail: 'Elevated geomagnetically induced currents (GIC) can stress high-voltage switchyard transformers at northern US nuclear plants (PJM, NYISO, ISO-NE, MISO).',
+      regionIds: ['pjm', 'nyiso', 'isone', 'miso'],
+      issuedAt: swpc.updatedAt ?? nowIso,
+      expires: null,
+      url: 'https://www.swpc.noaa.gov/',
+    });
+  }
+
+  return {
+    schemaVersion: 1,
+    generatedAt: nowIso,
+    summary: {
+      overall: swpc.gNow >= 3 ? 'elevated' : swpc.gNow >= 1 ? 'watch' : 'normal',
+      regionsAssessed: regions.length,
+      regionsStressed: regions.filter((r) => r.impact.band !== 'low').length,
+      alertCount: alerts.length,
+      emergencyCount: alerts.filter((a) => a.level === 'emergency').length,
+      weatherAlertCount: 0,
+      weatherAlertTotal: 0,
+      worstRegionId: regions[0]?.id ?? null,
+      worstScore: Math.max(...regions.map((r) => r.impact.score)),
+      gNow: swpc.gNow,
+      gForecastMax: swpc.gNow,
+      kp: swpc.kp,
+      sourcesOk: sources.filter((s) => s.ok).length,
+      sourcesTotal: sources.length,
+    },
+    regions,
+    alerts,
+    impacts: [],
+    space: {
+      current: { date: swpc.updatedAt, g: swpc.gNow, gText: swpc.gText, s: swpc.sNow, r: swpc.rNow, rMinorProb: null, rMajorProb: null },
+      forecast: [],
+      kp: swpc.kp,
+      kpAt: swpc.kpAt,
+      exposure: regions.map((r) => ({ regionId: r.id, exposure: r.space.gicExposure, points: r.impact.score })),
+    },
+    sources,
+    statusLevels: ['normal', 'watch', 'advisory', 'conservative', 'eea1', 'eea2', 'eea3'],
+    attribution: {
+      notice: eiaSnapshot
+        ? `Live NOAA SWPC space weather + BYOK EIA-930 nuclear generation (${eiaSnapshot.usTotalMw.toLocaleString()} MW US48 nuclear total at ${eiaSnapshot.period}).`
+        : 'Live NOAA SWPC space weather. Add a free EIA API key in Settings → AI & Keys for live EIA-930 nuclear generation.',
+      sources: [
+        { id: 'noaa-swpc', name: 'NOAA SWPC', url: 'https://www.swpc.noaa.gov/' },
+        ...(eiaSnapshot ? [{ id: 'eia-930', name: 'U.S. EIA-930 (BYOK)', url: 'https://www.eia.gov/electricity/gridmonitor/' }] : []),
+      ],
+    },
+  };
+}
+
+/** Fetch the envelope through the credential-less on-demand bootstrap URL, falling back to live NOAA SWPC + optional BYOK EIA-930. */
 export async function fetchGridAlerts(): Promise<GridAlertsEnvelope> {
   const result = await breaker.execute(async () => {
-    const envelope = toGridAlertsEnvelope(await ensureHydrated('gridAlerts'));
-    if (envelope.regions.length === 0) throw new Error('grid alerts envelope unavailable');
-    return envelope;
+    try {
+      const envelope = toGridAlertsEnvelope(await ensureHydrated('gridAlerts'));
+      if (envelope.regions.length > 0) return envelope;
+    } catch {
+      /* fall through to standalone NOAA SWPC + BYOK EIA-930 */
+    }
+    return buildStandaloneGridAlerts();
   }, EMPTY_GRID_ALERTS, { shouldCache: (r) => r.regions.length > 0 });
   if (result.regions.length > 0) lastAccepted = result;
   return result;

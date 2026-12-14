@@ -31,6 +31,7 @@ import { safeStorageRemove, safeStorageSet } from '@/utils/safe-storage';
 import type { PanelConfig } from '@/types';
 import { renderPreferences } from '@/services/preferences-content';
 import { renderCustomFeedsSettings } from '@/components/CustomFeedsSettings';
+import { renderByokSettings } from '@/components/ByokSettings';
 import { isCustomFeedPanelId } from '@/services/custom-feeds';
 import { renderNotificationsSettings, type NotificationsSettingsResult } from '@/services/notifications-settings';
 import { getAuthState, subscribeAuthState } from '@/services/auth-state';
@@ -676,6 +677,7 @@ export class UnifiedSettings {
 
     const isSignedIn = getAuthState().user !== null;
     const customFeeds = renderCustomFeedsSettings();
+    const byokSettings = renderByokSettings();
     const prefs = renderPreferences({
       isDesktopApp: this.config.isDesktopApp,
       onMapProviderChange: this.config.onMapProviderChange,
@@ -698,6 +700,7 @@ export class UnifiedSettings {
       'panels',
       'sources',
       'custom',
+      'byok',
       ...(showNotificationsTab ? ['notifications' as const] : []),
       'api-keys',
       ...(showEmbedsTab ? ['embeds' as const] : []),
@@ -717,6 +720,7 @@ export class UnifiedSettings {
           <button class="${tabClass('panels')}" tabindex="${this.activeTab === 'panels' ? 0 : -1}" data-tab="panels" role="tab" aria-selected="${this.activeTab === 'panels'}" id="us-tab-panels" aria-controls="us-tab-panel-panels">${t('header.tabPanels')}</button>
           <button class="${tabClass('sources')}" tabindex="${this.activeTab === 'sources' ? 0 : -1}" data-tab="sources" role="tab" aria-selected="${this.activeTab === 'sources'}" id="us-tab-sources" aria-controls="us-tab-panel-sources">${t('header.tabSources')}</button>
           <button class="${tabClass('custom')}" tabindex="${this.activeTab === 'custom' ? 0 : -1}" data-tab="custom" role="tab" aria-selected="${this.activeTab === 'custom'}" id="us-tab-custom" aria-controls="us-tab-panel-custom">${t('header.tabCustom')}</button>
+          <button class="${tabClass('byok')}" tabindex="${this.activeTab === 'byok' ? 0 : -1}" data-tab="byok" role="tab" aria-selected="${this.activeTab === 'byok'}" id="us-tab-byok" aria-controls="us-tab-panel-byok">AI &amp; Keys</button>
           ${showNotificationsTab ? `<button class="${tabClass('notifications')}" tabindex="${this.activeTab === 'notifications' ? 0 : -1}" data-tab="notifications" role="tab" aria-selected="${this.activeTab === 'notifications'}" id="us-tab-notifications" aria-controls="us-tab-panel-notifications">${t('header.tabNotifications')}</button>` : ''}
           <button class="${tabClass('api-keys')}" tabindex="${this.activeTab === 'api-keys' ? 0 : -1}" data-tab="api-keys" role="tab" aria-selected="${this.activeTab === 'api-keys'}" id="us-tab-api-keys" aria-controls="us-tab-panel-api-keys">API Keys <span class="panel-pro-badge">PRO</span></button>
           ${showEmbedsTab ? `<button class="${tabClass('embeds')}" tabindex="${this.activeTab === 'embeds' ? 0 : -1}" data-tab="embeds" role="tab" aria-selected="${this.activeTab === 'embeds'}" id="us-tab-embeds" aria-controls="us-tab-panel-embeds">Embeds <span class="panel-pro-badge">PRO</span></button>` : ''}
@@ -765,6 +769,9 @@ export class UnifiedSettings {
         <div class="unified-settings-tab-panel${this.activeTab === 'custom' ? ' active' : ''}" data-panel-id="custom" id="us-tab-panel-custom" role="tabpanel" aria-labelledby="us-tab-custom">
           ${customFeeds.html}
         </div>
+        <div class="unified-settings-tab-panel${this.activeTab === 'byok' ? ' active' : ''}" data-panel-id="byok" id="us-tab-panel-byok" role="tabpanel" aria-labelledby="us-tab-byok">
+          ${byokSettings.html}
+        </div>
         ${notifs ? `
         <div class="unified-settings-tab-panel${this.activeTab === 'notifications' ? ' active' : ''}" data-panel-id="notifications" id="us-tab-panel-notifications" role="tabpanel" aria-labelledby="us-tab-notifications">
           ${notifs.html}
@@ -786,10 +793,13 @@ export class UnifiedSettings {
     const detachPrefs = settingsPanel ? prefs.attach(settingsPanel as HTMLElement) : null;
     const customPanel = this.overlay.querySelector<HTMLElement>('#us-tab-panel-custom');
     const detachCustomFeeds = customPanel ? customFeeds.attach(customPanel) : null;
-    // One cleanup slot for both: every teardown path already clears it.
+    const byokPanel = this.overlay.querySelector<HTMLElement>('#us-tab-panel-byok');
+    const detachByok = byokPanel ? byokSettings.attach(byokPanel) : null;
+    // One cleanup slot for all: every teardown path already clears it.
     this.prefsCleanup = () => {
       detachPrefs?.();
       detachCustomFeeds?.();
+      detachByok?.();
     };
 
     // Defer notifications attach until the tab is first activated —

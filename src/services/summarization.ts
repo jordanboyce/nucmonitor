@@ -37,6 +37,8 @@ import {
   type AttemptedSummarizationProvider,
   type SummarizationAttemptState,
 } from './summarization-outcome';
+import { getActiveByokAiProvider } from './byok-keys';
+import { runByokAiCompletion } from './byok-providers';
 
 export type SummarizationProvider = AttemptedSummarizationProvider | 'cache';
 
@@ -105,7 +107,7 @@ const emptySummaryFallback: SummarizeArticleResponse = { summary: '', provider: 
 
 interface ApiProviderDef {
   featureId: RuntimeFeatureId;
-  provider: Exclude<AttemptedSummarizationProvider, 'browser'>;
+  provider: Exclude<AttemptedSummarizationProvider, 'browser' | 'byok'>;
   label: string;
 }
 
@@ -115,6 +117,43 @@ const API_PROVIDERS: ApiProviderDef[] = [
   { featureId: 'aiOllama',      provider: 'ollama',     label: 'Ollama' },
   { featureId: 'aiOpenRouter',  provider: 'openrouter', label: 'OpenRouter' },
 ];
+
+async function tryByokAiProvider(
+  attemptState: SummarizationAttemptState,
+  headlines: string[],
+  geoContext?: string,
+  lang?: string,
+  bodies?: string[],
+): Promise<SummarizationResult | null> {
+  const active = getActiveByokAiProvider();
+  if (!active) return null;
+  markSummarizationAttempt(attemptState, 'byok');
+  try {
+    const items = headlines.slice(0, 10).map((h, i) => {
+      const body = typeof bodies?.[i] === 'string' && bodies[i]!.trim()
+        ? ` — ${bodies[i]!.trim().slice(0, 220)}`
+        : '';
+      return `- ${h}${body}`;
+    }).join('\n');
+    const res = await runByokAiCompletion({
+      systemPrompt:
+        `You are a concise nuclear & energy intelligence analyst. Summarize the most important operational, regulatory, and safety developments from the headlines below in 2–3 tight factual sentences (under 90 words)${lang && lang !== 'en' ? ` in language code "${lang}"` : ''}. No markdown bullets or preamble.`,
+      userPrompt: `${geoContext ? `Context: ${geoContext}\n\n` : ''}Headlines:\n${items}`,
+      maxTokens: 220,
+      temperature: 0.2,
+    });
+    if (!res?.text) return null;
+    return {
+      summary: res.text,
+      provider: 'byok',
+      model: `${res.providerLabel}:${res.model}`,
+      cached: false,
+    };
+  } catch (error) {
+    console.warn('[Summarization] BYOK AI provider failed:', error);
+    return null;
+  }
+}
 
 // ── Unified API provider caller (via SummarizeArticle RPC) ──
 
@@ -322,6 +361,16 @@ async function generateSummaryInternal(
   options?: SummarizeOptions,
 ): Promise<SummarizationResult | null> {
   const bodies = options?.bodies;
+
+  // User-supplied BYOK AI key (localStorage/sessionStorage) takes priority
+  // whenever configured so standalone & free users get immediate AI briefs
+  // without touching hosted server quotas or shared caches.
+  if (!options?.skipCloudProviders && getActiveByokAiProvider()) {
+    onProgress?.(1, 2, 'Generating brief with your local AI provider...');
+    const byokResult = await tryByokAiProvider(attemptState, headlines, geoContext, lang, bodies);
+    if (byokResult) return byokResult;
+  }
+
   // Only take the pre-chain cache-lookup shortcut when no body is present.
   // When bodies are RAW on the client but sanitised server-side before
   // keying, the keys diverge on injection content. The regular call chain
@@ -412,6 +461,21 @@ export async function translateText(
   onProgress?: ProgressCallback
 ): Promise<string | null> {
   if (!text) return null;
+
+  if (getActiveByokAiProvider()) {
+    onProgress?.(1, 1, 'Translating with your local AI provider...');
+    try {
+      const res = await runByokAiCompletion({
+        systemPrompt: `Translate the user text into language "${targetLang}". Return only the translation, no commentary.`,
+        userPrompt: text.slice(0, 2000),
+        maxTokens: 400,
+        temperature: 0.1,
+      });
+      if (res?.text) return res.text;
+    } catch (e) {
+      console.warn('[Summarization] BYOK translation failed:', e);
+    }
+  }
 
   const totalSteps = API_PROVIDERS.length;
   for (const [i, providerDef] of API_PROVIDERS.entries()) {

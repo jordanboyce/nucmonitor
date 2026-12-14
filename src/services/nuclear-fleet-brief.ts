@@ -44,6 +44,7 @@ export interface FleetMorningBriefInput {
   siteSummaries: SiteRiskSummary[];
   watchlist?: Set<string>;
   generatedAt?: Date;
+  aiExecutiveSummary?: { text: string; providerLabel: string; model: string } | null;
 }
 
 function briefUrl(value: string | undefined): string {
@@ -206,6 +207,13 @@ export function buildFleetMorningBriefDocument(input: FleetMorningBriefInput): s
         </table>`
       : '<p>No NRC Federal Register filings loaded.</p>'}`;
 
+  const aiSection = input.aiExecutiveSummary?.text
+    ? `<div style="margin:8px 0 10px;padding:7px 9px;border:1px solid #99b;background:#f4f7fb;border-radius:3px;">
+        <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#335;margin-bottom:3px;">AI Executive Synthesis (${esc(input.aiExecutiveSummary.providerLabel)} · ${esc(input.aiExecutiveSummary.model)})</div>
+        <div>${esc(input.aiExecutiveSummary.text).replace(/\n/g, '<br>')}</div>
+      </div>`
+    : '';
+
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>US Nuclear Fleet Morning Brief — ${esc(generatedAt.toISOString().slice(0, 10))}</title>
@@ -233,6 +241,7 @@ export function buildFleetMorningBriefDocument(input: FleetMorningBriefInput): s
 <body>
   <h1>NucMonitor — US Nuclear Fleet Morning Brief</h1>
   <div class="sub">Generated ${esc(generatedAt.toISOString().slice(0, 16).replace('T', ' '))} UTC · 169 US registry facilities · Public open-source regulatory &amp; all-hazards rollup</div>
+  ${aiSection}
   ${watchedSection}
   ${powerSection}
   ${eventsSection}

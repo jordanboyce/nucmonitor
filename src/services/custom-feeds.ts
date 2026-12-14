@@ -327,3 +327,38 @@ export async function fetchCustomFeedPanelItems(spec: CustomFeedPanelSpec, signa
   items.sort((a, b) => effectivePubDateMs(b) - effectivePubDateMs(a));
   return { items: items.slice(0, CUSTOM_FEED_ITEMS_PER_PANEL), failed };
 }
+
+// ── OPML Import / Export & Curated Nuclear Starter Pack ──────────────────────
+
+export {
+  CURATED_NUCLEAR_STARTER_PACK,
+  exportCustomFeedsOpml,
+  parseOpmlFeeds,
+  type OpmlFeedEntry,
+} from '../../shared/opml-feeds';
+
+import type { OpmlFeedEntry } from '../../shared/opml-feeds';
+
+/** Import an array of OPML/curated feeds into a new or existing panel, returning added count. */
+export function importFeedEntriesIntoPanel(
+  panelTitle: string,
+  entries: readonly OpmlFeedEntry[],
+): { panelId: string; added: number; skipped: number } {
+  const existing = loadCustomFeedPanels();
+  const normalizedTitle = cleanText(panelTitle, MAX_TITLE_LENGTH) || 'Imported Feeds';
+  let panel = existing.find((p) => p.title.toLowerCase() === normalizedTitle.toLowerCase());
+  if (!panel) {
+    panel = createCustomFeedPanel(normalizedTitle);
+  }
+  let added = 0;
+  let skipped = 0;
+  for (const entry of entries) {
+    try {
+      addCustomFeedSource(panel.id, { name: entry.name, url: entry.url });
+      added += 1;
+    } catch {
+      skipped += 1;
+    }
+  }
+  return { panelId: panel.id, added, skipped };
+}

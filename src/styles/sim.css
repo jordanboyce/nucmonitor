@@ -600,3 +600,94 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 @media (prefers-reduced-motion: reduce) {
   .sim-tile.flashing, .sim-flow, .sim-flow-rev { animation: none; }
 }
+
+/* ── Control Room Shift v2 Additions ────────────────────────────────────── */
+.sim-plant-picker {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--sim-border);
+  background: rgba(11, 17, 24, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sim-plant-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.sim-select {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--sim-border-strong);
+  background: #0b1118;
+  color: var(--sim-text);
+  font-family: inherit;
+  font-size: 12.5px;
+}
+.sim-arch-pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.1);
+}
+.sim-plant-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sim-live-hazard-banner {
+  margin: 10px 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+  font-size: 12.5px;
+}
+.sim-eop-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sim-border);
+  background: rgba(15, 23, 42, 0.7);
+  font-size: 12.5px;
+}
+.sim-eop-bar[hidden] { display: none; }
+.sim-eop-warn { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.1); }
+.sim-eop-critical { border-color: rgba(239, 68, 68, 0.65); background: rgba(239, 68, 68, 0.14); }
+.sim-eop-code {
+  font-family: var(--sim-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--sim-accent);
+}
+.sim-strip-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: #080d13;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.sim-strip-legend {
+  display: inline-flex;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--sim-muted);
+}
+.sim-strip-legend i { font-style: normal; margin-right: 2px; }
+.sim-schem-click { cursor: pointer; }
+.sim-schem-click:hover rect { filter: brightness(1.35); }
+.sim-ai-debrief-wrap { display: flex; flex-direction: column; gap: 6px; }

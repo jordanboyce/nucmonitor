@@ -51,6 +51,10 @@ import { NRC_EMERGENCY_CLASS_LABELS } from '../../shared/nrc-event-reports';
 import { FEDERAL_REGISTER_TYPE_LABELS } from '../../shared/nrc-federal-register';
 import { printReportDocument } from '@/utils/export-report';
 import { showToast } from '@/utils/toast';
+import { isByokAiAvailable, synthesizeFleetMorningBrief } from '@/services/nuclear-ai-assistant';
+import { getActiveByokNewsProvider } from '@/services/byok-keys';
+import { searchByokNews, type ByokNewsArticle } from '@/services/byok-providers';
+import { setTrustedHtml, trustedHtml } from '@/utils/dom-utils';
 
 export const HAZARD_KIND_ICON: Record<FacilityHazardKind, string> = {
   earthquake: '🌐',
@@ -205,6 +209,24 @@ function powerClass(power: number): string {
   return 'nrs-power-off';
 }
 
+export function buildSimUrlForFacility(f: UsNuclearFacility, summary?: SiteRiskSummary): string {
+  const params = new URLSearchParams();
+  params.set('facility', f.id);
+  const topSignal = summary?.signals[0];
+  if (topSignal) {
+    const text = `${topSignal.kind} ${topSignal.summary}`.toLowerCase();
+    if (/hurricane|tropical|tornado|storm|wind|severe/.test(text) || topSignal.kind === 'storm') {
+      params.set('scenario', 'hurricane-loop');
+    } else if (/heat|excessive|drought|temperature|fire/.test(text)) {
+      params.set('scenario', 'gulf-heatwave');
+    } else if (/outage|blackout|grid/.test(text) || topSignal.kind === 'outage') {
+      params.set('scenario', 'sbo-flex');
+    }
+    params.set('hazard', topSignal.summary.slice(0, 140));
+  }
+  return `/sim?${params.toString()}`;
+}
+
 export function renderFacilityDetail(f: UsNuclearFacility, summary: SiteRiskSummary | undefined, watched: boolean): string {
   const region = getNrcRegion(f.state);
   const units = f.units ?? [];
@@ -302,8 +324,11 @@ export function renderFacilityDetail(f: UsNuclearFacility, summary: SiteRiskSumm
         ${renderWatchStar(f.id, watched)}
         <button type="button" class="nsu-action nfd-locate" data-action="locate" data-facility="${escapeHtml(f.id)}">Show on map + EPZ</button>
         <button type="button" class="nsu-action nfd-locate" data-action="brief" data-facility="${escapeHtml(f.id)}">Print site brief</button>
+        <button type="button" class="nsu-action nfd-locate" data-action="site-news" data-facility="${escapeHtml(f.id)}" title="${getActiveByokNewsProvider() ? 'Search recent facility news with your local BYOK news API key' : 'Add a free GNews, Guardian, or Tavily key in Settings → AI & Keys for live facility news'}">🔍 Live news</button>
+        ${f.category === 'power-reactor' ? `<a class="nsu-action nfd-locate nsu-sim-link" href="${escapeHtml(buildSimUrlForFacility(f, summary))}" target="_blank" rel="noopener" title="Launch Control Room Shift pre-configured for ${escapeHtml(f.name)}">🎛️ Simulate</a>` : ''}
       </span>
     </div>
+    <div class="nsu-byok-news-slot" data-site-news-slot="${escapeHtml(f.id)}"></div>
   </div>`;
 }
 
@@ -342,17 +367,66 @@ export function printSiteBrief(summary: SiteRiskSummary): void {
 }
 
 export function printFleetMorningBrief(): void {
-  const html = buildFleetMorningBriefDocument({
+  const input = {
     reactorStatus: getLatestNrcReactorStatus(),
     eventReports: getLatestNrcEventReports(),
     federalRegister: getLatestNrcFederalRegister(),
     siteSummaries: nuclearSiteRiskStore.getSnapshot().summaries,
     watchlist: getNuclearWatchlist(),
-  });
-  printReportDocument(html).catch((err) => {
-    console.error('[nuclear-fleet-brief] print failed', err);
-    showToast('Could not open the print dialog for the fleet morning brief.');
-  });
+  };
+
+  const openPrint = (aiExecutiveSummary: { text: string; providerLabel: string; model: string } | null = null) => {
+    const html = buildFleetMorningBriefDocument({ ...input, aiExecutiveSummary });
+    printReportDocument(html).catch((err) => {
+      console.error('[nuclear-fleet-brief] print failed', err);
+      showToast('Could not open the print dialog for the fleet morning brief.');
+    });
+  };
+
+  if (isByokAiAvailable()) {
+    showToast('Synthesizing AI executive summary for Morning Brief…');
+    void synthesizeFleetMorningBrief(input)
+      .then((res) => openPrint(res ? { text: res.text, providerLabel: res.providerLabel, model: res.model } : null))
+      .catch(() => openPrint(null));
+    return;
+  }
+
+  openPrint(null);
+}
+
+function renderFacilityNewsHtml(providerLabel: string, articles: ByokNewsArticle[]): string {
+  if (!articles.length) {
+    return `<div class="nuc-ai-box"><div class="nuc-ai-box-head"><span>🔍 ${escapeHtml(providerLabel)} Facility News</span></div><div class="nuc-ai-box-body">No recent matching headlines returned for this facility.</div></div>`;
+  }
+  const items = articles.map((a) => `
+    <li>
+      <a href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(a.title)}</a>
+      <span class="nsu-quiet"> · ${escapeHtml(a.source)}${a.publishedAt ? ` · ${escapeHtml(a.publishedAt.slice(0, 10))}` : ''}</span>
+      ${a.snippet ? `<div class="nsu-news-snippet">${escapeHtml(a.snippet)}</div>` : ''}
+    </li>`).join('');
+  return `<div class="nuc-ai-box"><div class="nuc-ai-box-head"><span>🔍 ${escapeHtml(providerLabel)} Facility News (${articles.length})</span></div><ul class="nsu-news-list">${items}</ul></div>`;
+}
+
+async function runFacilityNewsSearch(facility: UsNuclearFacility, container: HTMLElement | null): Promise<void> {
+  if (!getActiveByokNewsProvider()) {
+    showToast('Add a free GNews, Guardian, Tavily, Brave, or NewsAPI key in Settings → AI & Keys for live facility news.');
+    return;
+  }
+  const slot = container?.querySelector<HTMLElement>(`[data-site-news-slot="${CSS.escape(facility.id)}"]`) ?? null;
+  if (slot) {
+    setTrustedHtml(slot, trustedHtml('<div class="nuc-ai-box nuc-ai-box-loading"><div class="nuc-ai-box-body">Searching recent facility coverage…</div></div>', 'nuclear-site-ui facility news loading'));
+  }
+  try {
+    const query = `"${facility.name}" nuclear`;
+    const result = await searchByokNews(query, { maxResults: 5 });
+    if (!result || !slot) return;
+    setTrustedHtml(slot, trustedHtml(renderFacilityNewsHtml(result.providerLabel, result.articles), 'nuclear-site-ui facility news results: all dynamic values escaped'));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'News search failed.';
+    if (slot) {
+      setTrustedHtml(slot, trustedHtml(`<div class="nuc-ai-box nuc-ai-box-error"><div class="nuc-ai-box-body">${escapeHtml(msg)}</div></div>`, 'nuclear-site-ui facility news error'));
+    }
+  }
 }
 
 export interface SiteActionContext {
@@ -389,6 +463,11 @@ export function handleSiteAction(target: HTMLElement, ctx: SiteActionContext): b
     case 'fleet-brief':
       printFleetMorningBrief();
       return true;
+    case 'site-news': {
+      const f = US_NUCLEAR_FACILITIES.find((x) => x.id === id);
+      if (f) void runFacilityNewsSearch(f, el.closest('.nsu-detail'));
+      return true;
+    }
     default:
       return false;
   }

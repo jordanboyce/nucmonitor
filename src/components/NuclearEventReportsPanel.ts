@@ -29,6 +29,8 @@ import {
   NRC_PRELIMINARY_NOTIFICATIONS_INDEX,
   type NrcSafetyReportsResult,
 } from '@/services/nrc-safety-reports';
+import { explainNrcEventReport, isByokAiAvailable } from '@/services/nuclear-ai-assistant';
+import { showToast } from '@/utils/toast';
 
 const PART21_ROWS = 15;
 const PN_ROWS = 12;
@@ -93,6 +95,7 @@ export class NuclearEventReportsPanel extends Panel {
   private query = '';
   private expanded: string | null = null;
   private watched = getWatchedFacilityIds();
+  private readonly aiExplanations = new Map<string, { status: 'loading' | 'ready' | 'error'; text: string; meta?: string }>();
   /** Snapshot at load so "new" survives this session's own mark-as-seen. */
   private readonly lastSeen = getLastSeenEventNumber();
   private onLocationClick?: (lat: number, lon: number, facilityId?: string) => void;
@@ -153,6 +156,12 @@ export class NuclearEventReportsPanel extends Panel {
         e.stopPropagation();
         this.watched = toggleWatchedFacility(watch.dataset.facility);
         this.render();
+        return;
+      }
+      const explainBtn = target.closest<HTMLElement>('[data-ner-explain]');
+      if (explainBtn?.dataset.nerExplain) {
+        e.stopPropagation();
+        void this.handleExplainEvent(explainBtn.dataset.nerExplain);
         return;
       }
       const locate = target.closest<HTMLElement>('.ner-locate');
@@ -314,16 +323,57 @@ export class NuclearEventReportsPanel extends Panel {
       ['Reported by', e.reportingOrg ?? '—'],
     ].map(([k, v]) => `<div><span class="nrs-detail-label">${escapeHtml(k!)}</span><span>${escapeHtml(v!.trim() || '—')}</span></div>`).join('');
     const watching = site ? this.watched.has(site.id) : false;
+    const aiState = this.aiExplanations.get(e.eventNumber);
+    const aiConfigured = isByokAiAvailable();
+    const aiBlock = aiState
+      ? `<div class="nuc-ai-box nuc-ai-box-${aiState.status}">
+          <div class="nuc-ai-box-head">
+            <span>✨ AI Event Breakdown${aiState.meta ? ` · ${escapeHtml(aiState.meta)}` : ''}</span>
+          </div>
+          <div class="nuc-ai-box-body">${escapeHtml(aiState.text).replace(/\n/g, '<br>')}</div>
+        </div>`
+      : '';
     return `<tr class="nrs-detail ner-detail"><td colspan="3">
         <div class="nrs-detail-grid">${facts}</div>
         ${units}${cfr}
         <div class="ner-narrative">${narrativeHtml(e.narrative)}</div>
+        ${aiBlock}
         <div class="ner-actions">
           ${site ? `<button type="button" class="nrs-locate ner-locate" data-lat="${site.lat}" data-lon="${site.lon}" data-facility="${escapeHtml(site.id)}">Show ${escapeHtml(site.name)} on map + EPZ</button>
           <button type="button" class="nrs-locate ner-watch${watching ? ' active' : ''}" data-facility="${escapeHtml(site.id)}" aria-pressed="${watching}">${watching ? '★ Watching site' : '☆ Watch site'}</button>` : ''}
+          <button type="button" class="nrs-locate nuc-ai-btn" data-ner-explain="${escapeHtml(e.eventNumber)}" ${aiState?.status === 'loading' ? 'disabled' : ''}>${aiState?.status === 'loading' ? '✨ Analyzing…' : aiConfigured ? '✨ Explain with AI' : '✨ AI Explain (add key)'}</button>
           <a class="ner-source" href="${escapeHtml(e.sourceUrl)}" target="_blank" rel="noopener">NRC report ${escapeHtml(e.eventNumber)} ↗</a>
         </div>
       </td></tr>`;
+  }
+
+  private async handleExplainEvent(eventNumber: string): Promise<void> {
+    if (!isByokAiAvailable()) {
+      showToast('Add a free Gemini, OpenRouter, OpenAI, Claude, or Ollama key in Settings → AI & Keys to explain NRC reports.');
+      return;
+    }
+    const ev = this.data?.events.find((x) => x.eventNumber === eventNumber);
+    if (!ev) return;
+    this.aiExplanations.set(eventNumber, { status: 'loading', text: 'Analyzing 10 CFR report narrative with your local AI provider…' });
+    this.renderEventsTableOnly();
+    try {
+      const res = await explainNrcEventReport(ev);
+      if (!res) {
+        this.aiExplanations.delete(eventNumber);
+      } else {
+        this.aiExplanations.set(eventNumber, {
+          status: 'ready',
+          text: res.text,
+          meta: `${res.providerLabel} · ${res.model}`,
+        });
+      }
+    } catch (err) {
+      this.aiExplanations.set(eventNumber, {
+        status: 'error',
+        text: err instanceof Error ? err.message : 'AI explanation failed — check your key in Settings → AI & Keys.',
+      });
+    }
+    this.renderEventsTableOnly();
   }
 
   private readonly onWatchlistChanged = (): void => {

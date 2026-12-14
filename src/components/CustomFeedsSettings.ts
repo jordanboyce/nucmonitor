@@ -7,14 +7,18 @@ import '@/styles/custom-feeds.css';
 import { h, replaceChildren } from '@/utils/dom-utils';
 import { t } from '@/services/i18n';
 import {
+  CURATED_NUCLEAR_STARTER_PACK,
   CustomFeedError,
   MAX_CUSTOM_PANELS,
   MAX_SOURCES_PER_PANEL,
   addCustomFeedSource,
   createCustomFeedPanel,
   deleteCustomFeedPanel,
+  exportCustomFeedsOpml,
+  importFeedEntriesIntoPanel,
   loadCustomFeedPanels,
   onCustomFeedPanelsChanged,
+  parseOpmlFeeds,
   previewCustomFeed,
   removeCustomFeedSource,
   renameCustomFeedPanel,
@@ -203,12 +207,88 @@ export function renderCustomFeedsSettings(): CustomFeedsSettingsResult {
         newPanelRow.hidden = panelSelect.value !== NEW_PANEL;
       });
 
+      const opmlFileInput = h('input', {
+        type: 'file',
+        accept: '.opml,.xml,text/xml,application/xml',
+        hidden: true,
+        'aria-label': 'Import OPML feed list',
+      }) as HTMLInputElement;
+
+      opmlFileInput.addEventListener('change', async () => {
+        const file = opmlFileInput.files?.[0];
+        opmlFileInput.value = '';
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const entries = parseOpmlFeeds(text);
+          if (entries.length === 0) {
+            setStatus('No valid RSS/Atom URLs found in that OPML file.', 'error');
+            return;
+          }
+          const baseName = file.name.replace(/\.(opml|xml)$/i, '').slice(0, 40) || 'Imported OPML';
+          const res = importFeedEntriesIntoPanel(baseName, entries);
+          setStatus(`Imported ${res.added} feed${res.added === 1 ? '' : 's'} into "${baseName}"${res.skipped ? ` (${res.skipped} skipped)` : ''}.`, 'ok');
+        } catch (err) {
+          setStatus(errorMessage(err), 'error');
+        }
+      });
+
+      const starterPackBtn = h('button', {
+        type: 'button',
+        className: 'custom-feeds-link-btn',
+        onClick: () => {
+          try {
+            const res = importFeedEntriesIntoPanel('Nuclear Direct RSS', CURATED_NUCLEAR_STARTER_PACK);
+            setStatus(`Added ${res.added} official nuclear RSS source${res.added === 1 ? '' : 's'} to "Nuclear Direct RSS".`, 'ok');
+          } catch (err) {
+            setStatus(errorMessage(err), 'error');
+          }
+        },
+      }, '⚡ Add Nuclear Direct RSS Pack');
+
+      const importOpmlBtn = h('button', {
+        type: 'button',
+        className: 'custom-feeds-link-btn',
+        onClick: () => opmlFileInput.click(),
+      }, '⬆ Import OPML');
+
+      const exportOpmlBtn = h('button', {
+        type: 'button',
+        className: 'custom-feeds-link-btn',
+        onClick: () => {
+          const panels = loadCustomFeedPanels();
+          if (panels.length === 0) {
+            setStatus('Add at least one custom panel before exporting OPML.', 'info');
+            return;
+          }
+          const xml = exportCustomFeedsOpml(panels);
+          const blob = new Blob([xml], { type: 'text/x-opml+xml' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `nucmonitor-feeds-${new Date().toISOString().slice(0, 10)}.opml`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          setStatus(`Exported ${panels.length} custom panel${panels.length === 1 ? '' : 's'} as OPML.`, 'ok');
+        },
+      }, '⬇ Export OPML');
+
+      const opmlBar = h('div', { className: 'custom-feeds-actions' },
+        starterPackBtn,
+        importOpmlBtn,
+        exportOpmlBtn,
+        opmlFileInput,
+      );
+
       replaceChildren(root,
         h('div', { className: 'custom-feeds-intro' },
           h('h2', null, t('components.customFeeds.heading')),
           h('p', null, t('components.customFeeds.intro')),
         ),
         form,
+        opmlBar,
         h('h3', { className: 'custom-feeds-subheading' }, t('components.customFeeds.yourPanels')),
         list,
       );

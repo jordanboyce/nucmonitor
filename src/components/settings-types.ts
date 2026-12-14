@@ -10,6 +10,7 @@ export type UnifiedSettingsTabId =
   | 'panels'
   | 'sources'
   | 'custom'
+  | 'byok'
   | 'notifications'
   | 'api-keys'
   | 'embeds';

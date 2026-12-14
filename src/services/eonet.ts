@@ -7,7 +7,9 @@ import { getHydratedData } from '@/services/bootstrap';
 import { NaturalServiceClient } from '@/services/generated-rpc-clients';
 import {
   PUBLIC_EONET_EVENTS_URL,
+  PUBLIC_NHC_STORMS_URL,
   parseEonetEventsJson,
+  parseNhcCurrentStormsJson,
 } from '../../shared/public-federal-hazards';
 
 const CATEGORY_ICONS: Record<NaturalEventCategory, string> = {
@@ -85,13 +87,25 @@ export function toNaturalEvent(e: NaturalMapEvent): NaturalEvent {
 }
 
 async function fetchDirectEonetEvents(): Promise<ListNaturalEventsResponse> {
-  const resp = await fetch(PUBLIC_EONET_EVENTS_URL, {
-    headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!resp.ok) throw new Error(`Direct NASA EONET fetch failed: ${resp.status}`);
-  const raw = await resp.json();
-  const parsed = parseEonetEventsJson(raw);
+  const [eonetRes, nhcRes] = await Promise.allSettled([
+    fetch(PUBLIC_EONET_EVENTS_URL, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(12_000),
+    }).then(async (r) => {
+      if (!r.ok) throw new Error(`Direct NASA EONET fetch failed: ${r.status}`);
+      return parseEonetEventsJson(await r.json());
+    }),
+    fetch(PUBLIC_NHC_STORMS_URL, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8_000),
+    }).then(async (r) => (r.ok ? parseNhcCurrentStormsJson(await r.json()) : [])),
+  ]);
+  const eonetEvents = eonetRes.status === 'fulfilled' ? eonetRes.value : [];
+  const nhcEvents = nhcRes.status === 'fulfilled' ? nhcRes.value : [];
+  if (eonetRes.status === 'rejected' && nhcEvents.length === 0) {
+    throw eonetRes.reason;
+  }
+  const parsed = [...nhcEvents, ...eonetEvents];
   return {
     events: parsed.map((e) => ({
       id: e.id,

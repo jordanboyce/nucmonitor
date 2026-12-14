@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  parseEia930NuclearJson,
   parseEonetEventsJson,
+  parseNasaFirmsCsv,
+  parseNhcCurrentStormsJson,
   parseNwsAlertsGeoJson,
+  parseSafecastMeasurementsJson,
+  parseSwpcSpaceWeather,
   parseUsgsEarthquakesGeoJson,
 } from '../shared/public-federal-hazards.ts';
 
@@ -117,6 +122,75 @@ describe('public federal hazard fallback parsers', () => {
     assert.equal(events[0]!.lon, -90.2);
     assert.equal(events[0]!.magnitude, 105);
     assert.equal(events[0]!.sourceName, 'NHC');
+  });
+
+  it('parses NOAA NHC active tropical cyclones cleanly', () => {
+    const storms = parseNhcCurrentStormsJson({
+      activeStorms: [
+        {
+          id: 'al052026',
+          name: 'Marisol',
+          classification: 'HU',
+          intensity: 100,
+          pressure: 955,
+          latitudeNumeric: 28.4,
+          longitudeNumeric: -89.8,
+          lastUpdate: '2026-08-21T15:00:00Z',
+          publicAdvisory: { url: 'https://www.nhc.noaa.gov/text/refresh/MIATCPAT5+shtml/211500.shtml' },
+        },
+      ],
+    });
+    assert.equal(storms.length, 1);
+    assert.equal(storms[0]!.id, 'nhc-al052026');
+    assert.match(storms[0]!.title, /HU Marisol/);
+    assert.equal(storms[0]!.lat, 28.4);
+    assert.equal(storms[0]!.lon, -89.8);
+    assert.equal(storms[0]!.sourceName, 'NOAA NHC');
+  });
+
+  it('parses NOAA SWPC geomagnetic scale and planetary K-index', () => {
+    const swpc = parseSwpcSpaceWeather(
+      { '0': { DateStamp: '2026-12-14', TimeStamp: '18:00:00', G: { Scale: '3', Text: 'strong' }, S: { Scale: '1' }, R: { Scale: '0' } } },
+      [['time_tag', 'Kp'], ['2026-12-14 15:00:00.000', '4.33'], ['2026-12-14 18:00:00.000', '7.00']],
+    );
+    assert.equal(swpc.gNow, 3);
+    assert.equal(swpc.gText, 'strong');
+    assert.equal(swpc.kp, 7);
+    assert.equal(swpc.updatedAt, '2026-12-14T18:00:00Z');
+  });
+
+  it('parses Safecast public US radiation measurements and converts CPM to nSv/h', () => {
+    const obs = parseSafecastMeasurementsJson([
+      { id: 101, latitude: 30.0, longitude: -90.4, value: 33.4, unit: 'cpm', captured_at: '2026-12-14T12:00:00Z', location_name: 'Killona LA' },
+      { id: 102, latitude: 40.2, longitude: -76.7, value: 450, unit: 'nSv/h', captured_at: '2026-12-14T12:00:00Z' },
+      { id: 103, latitude: 35.6, longitude: 139.7, value: 80, unit: 'nSv/h' }, // outside US bounding box
+    ]);
+    assert.equal(obs.length, 2);
+    assert.equal(obs[0]!.valueNsvH, 100);
+    assert.equal(obs[0]!.convertedFromCpm, true);
+    assert.equal(obs[0]!.severity, 'normal');
+    assert.equal(obs[1]!.severity, 'elevated');
+  });
+
+  it('parses NASA FIRMS VIIRS CSV rows and EIA-930 nuclear generation JSON', () => {
+    const fires = parseNasaFirmsCsv('latitude,longitude,bright_ti4,frp,confidence,acq_date,daynight\n35.2,-120.8,352.4,42.5,h,2026-12-14,D\n');
+    assert.equal(fires.length, 1);
+    assert.equal(fires[0]!.confidence, 'high');
+    assert.equal(fires[0]!.frp, 42.5);
+
+    const eia = parseEia930NuclearJson({
+      response: {
+        data: [
+          { period: '2026-12-14T17', respondent: 'US48', 'respondent-name': 'US Lower 48', value: '94200' },
+          { period: '2026-12-14T17', respondent: 'PJM', 'respondent-name': 'PJM Interconnection', value: '31500' },
+          { period: '2026-12-14T17', respondent: 'MISO', 'respondent-name': 'MISO', value: '12400' },
+        ],
+      },
+    });
+    assert.ok(eia);
+    assert.equal(eia.usTotalMw, 94200);
+    assert.equal(eia.byRespondent.length, 2);
+    assert.equal(eia.byRespondent[0]!.respondent, 'PJM');
   });
 });
 
